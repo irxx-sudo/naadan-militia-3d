@@ -83,7 +83,7 @@ export function unlock() {
     ...Object.entries(sounds)
       .filter(([id]) => !buffers.has(id))
       .map(([id, s]) => [id, s.url]),
-    ...lines.filter((d) => d.id).map((d) => [d.id!, d.url]),
+    ...lines.filter((d) => d.id).map((d) => [d.id!, d.url.normalize('NFC')]),
   ]
   for (const [id, url] of sources)
     fetch(url)

@@ -23,5 +23,5 @@ fs.writeFileSync(
   fs
     .readFileSync('tools/sw.js', 'utf8')
     .replace('APP_VERSION', hash.digest('hex').slice(0, 12))
-    .replace('CACHE_LIST', JSON.stringify(files.map((p) => '/' + p))),
+    .replace('CACHE_LIST', JSON.stringify(files.map((p) => '/' + p.normalize('NFC')))),
 )
