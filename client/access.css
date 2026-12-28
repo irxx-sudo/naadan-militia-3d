@@ -1,0 +1,485 @@
+#safe {
+  position: fixed;
+  inset: max(env(safe-area-inset-top), 6px) max(env(safe-area-inset-right), 6px)
+    max(env(safe-area-inset-bottom), 6px) max(env(safe-area-inset-left), 6px);
+  pointer-events: none;
+}
+#labels span:empty {
+  display: none;
+}
+#labels .enemy {
+  background: #0b1b29eb;
+  border: 1px solid #fff5;
+  color: ivory;
+  font: bold clamp(11px, 1.9vh, 18px) Arial;
+  padding: 4px 8px;
+}
+.enemy output {
+  margin-left: 8px;
+}
+.enemy i {
+  display: block;
+  margin: 3px 0 1px;
+  height: 0.48em;
+  background: #371a21;
+  border-radius: 3px;
+  overflow: hidden;
+}
+.enemy i:before {
+  content: '';
+  display: block;
+  height: 100%;
+  width: var(--life);
+  background: var(--tint);
+  transition:
+    width 0.15s ease-out,
+    background-color 0.15s;
+}
+.damageNumber {
+  position: absolute;
+  font: clamp(20px, 4.4vh, 40px) D;
+  color: #fff7de;
+  text-shadow:
+    0 2px 3px #111,
+    1px 0 3px #111,
+    -1px 0 3px #111;
+  animation: damageRise 0.83s ease-out forwards;
+}
+.critical {
+  color: #ffcc32;
+}
+.healing {
+  color: #8bff65;
+}
+@keyframes damageRise {
+  from {
+    transform: scale(0.8);
+  }
+  20% {
+    transform: translateY(-2vh) scale(1.15);
+  }
+  65% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-11vh);
+  }
+}
+#defeat:not(:empty) {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: #0613219e;
+  backdrop-filter: blur(3px);
+  pointer-events: none;
+}
+#defeat section,
+.course,
+.hint,
+.editor {
+  background: linear-gradient(140deg, #192f41f5, #091925f7);
+  border: 2px solid var(--acid);
+  border-radius: 14px;
+  box-shadow: 0 4px 18px #10172555;
+  color: #ffefce;
+}
+#defeat section {
+  width: min(94vw, 565px);
+  text-align: center;
+  padding: 1.8vh 2vw;
+  font: clamp(15px, 3.3vh, 23px) D;
+}
+#defeat h3 {
+  margin: 0 0 1vh;
+  font: inherit;
+  color: #ffcc50;
+}
+.ranking {
+  font: bold clamp(11px, 2.2vh, 15px) Arial;
+  margin: 1vh 0 2vh;
+}
+.ranking table {
+  margin-top: 1vh;
+  font: inherit;
+}
+.ranking :is(td, th) {
+  padding: min(0.9vh, 8px) 5px;
+}
+.ranking .leader {
+  color: #ffd35d;
+}
+.ranking .local {
+  background: #317ea861;
+  box-shadow: inset 3px 0 #ffd35d;
+}
+.count {
+  margin: 1vh 0 0;
+  height: 5px;
+  border-radius: 5px;
+  background: linear-gradient(90deg, #ffc638 var(--count), #425669 var(--count));
+}
+body:has(#defeat:not(:empty)) #lesson,
+body:not([data-screen='play']) :is(#lesson, #defeat),
+body:has(#defeat:not(:empty)) #hud {
+  visibility: hidden;
+}
+#flight:not(:empty) {
+  font: clamp(11px, 2.5vh, 18px) D;
+  background: #142332e6;
+  color: #ffce4d;
+  border: 1px solid #ffd358;
+  border-radius: 25px;
+  width: fit-content;
+  padding: 0.2em 0.7em;
+  text-transform: uppercase;
+}
+#lesson {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  text-align: center;
+  font: clamp(14px, 2.65vh, 25px) D;
+}
+#lesson button,
+.editor button {
+  font: inherit;
+  padding: 0.35em 0.65em;
+  min-height: 32px;
+}
+.course,
+.hint {
+  position: absolute;
+  left: 50%;
+  translate: -50%;
+  width: max-content;
+  max-width: 43vw;
+}
+.course {
+  display: flex;
+  align-items: center;
+  gap: 1em;
+  top: max(2vh, env(safe-area-inset-top));
+  padding: 0.22em 0.48em;
+  text-transform: uppercase;
+}
+.course small {
+  display: block;
+  color: #ffca38;
+  font: bold 0.68em Arial;
+}
+.hint {
+  bottom: 22%;
+  padding: 0.44em 1em;
+  max-width: 39vw;
+  font: bold clamp(12px, 2.3vh, 19px) Arial;
+}
+#lesson .quitLesson {
+  position: absolute;
+  right: max(2vw, env(safe-area-inset-right));
+  top: 22vh;
+  font-size: 0.8em;
+  background: #132436ca;
+}
+body:has(.course) #time {
+  top: 15%;
+}
+body:has(.course) #prompt {
+  display: none;
+}
+.guide {
+  outline: 3px solid #ffcc38;
+  animation: pulse 0.8s infinite alternate;
+}
+.guide:after {
+  content: '';
+  width: 32px;
+  height: 32px;
+  background: var(--dual14) center/contain no-repeat;
+  position: absolute;
+  bottom: 103%;
+  left: 50%;
+  translate: -50%;
+  animation: bounce 0.6s infinite alternate;
+}
+@keyframes pulse {
+  to {
+    box-shadow: 0 0 21px 7px #ffc537;
+  }
+}
+@keyframes bounce {
+  to {
+    transform: translateY(-8px);
+  }
+}
+.keylist {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+  margin-bottom: 10px;
+}
+.keylist button {
+  display: flex;
+  justify-content: space-between;
+  font-size: 14px;
+  padding: 9px;
+}
+.keylist b {
+  color: #ffd358;
+}
+button:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 3px solid #ffe297;
+  outline-offset: 2px;
+}
+.editor {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  position: absolute;
+  left: 50%;
+  translate: -50%;
+  top: max(2.5vh, env(safe-area-inset-top));
+  padding: 8px;
+  justify-content: center;
+  flex-wrap: wrap;
+  width: min(68vw, 700px);
+  font: clamp(13px, 2.5vh, 19px) D;
+}
+.editor input[type='range'] {
+  width: 9vw;
+}
+.editing {
+  outline: 3px solid #ffe63b;
+}
+.off,
+.simple #touch #jet,
+.dualJet #touch #jet {
+  display: none !important;
+}
+.simple #hud {
+  --stick: min(calc(29vh * var(--size)), 17vw, 185px);
+}
+.simple #touch #joystick {
+  display: grid !important;
+  place-items: center;
+  position: absolute;
+  bottom: max(9vh, var(--bottom));
+  pointer-events: auto;
+  touch-action: none;
+  width: var(--stick);
+  height: var(--stick);
+  border-radius: 50%;
+  background: rgba(12, 19, 25, 0.24);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.24);
+}
+.simple #joystick {
+  left: var(--in);
+}
+.simple #touch #joystick:before {
+  content: none;
+  display: none;
+}
+.simple #knob {
+  z-index: 1;
+  width: 34%;
+  border: 1.5px solid rgba(255, 255, 255, 0.78);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle at 38% 35%, rgba(255, 255, 255, 0.5), rgba(190, 215, 230, 0.22));
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.34);
+}
+.simple #touch #joystick.flying {
+  border-color: rgba(88, 224, 255, 0.9);
+  box-shadow: 0 0 18px rgba(48, 196, 255, 0.45);
+}
+.simple #joystick #knob:before {
+  content: '';
+  position: absolute;
+  inset: -12%;
+  border-radius: 50%;
+  background: conic-gradient(rgba(120, 226, 255, 0.85) var(--tank), rgba(255, 255, 255, 0.12) 0);
+  mask: radial-gradient(transparent 64%, black 66%);
+  -webkit-mask: radial-gradient(transparent 64%, black 66%);
+}
+.simple #touch #joystick.cooldown #knob:before {
+  background: conic-gradient(rgba(255, 96, 76, 0.85) var(--tank), rgba(255, 255, 255, 0.12) 0);
+}
+.simple #knob {
+  position: relative;
+}
+.simple #touch #joystick::after {
+  content: '';
+  position: absolute;
+  top: 105%;
+  padding: 0.16em 0.55em;
+  background: rgba(10, 16, 22, 0.52);
+  color: rgba(255, 255, 255, 0.9);
+  border-radius: 12px;
+  white-space: nowrap;
+  font: 600 clamp(9px, 1.9vh, 12px) Arial, sans-serif;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.simple #touch #joystick:is(.arming, .flying)::after {
+  opacity: 1;
+}
+.simple #touch :is(#chat, #aim) {
+  bottom: calc(12vh + var(--stick));
+}
+.simple #touch #chat {
+  right: var(--in);
+}
+.simple #touch #aim {
+  right: calc(var(--in) + 1.35 * var(--b));
+  --icon: var(--dual6);
+}
+.simple #touch :is(#reload, #stab) {
+  right: calc(var(--in) + var(--stick) + 2vw);
+  bottom: 9vh;
+}
+.simple #touch #stab {
+  bottom: calc(11vh + var(--b));
+}
+.simple #touch #use {
+  left: calc(var(--in) + var(--stick) + 2vw);
+}
+.simple #weapon {
+  left: 50%;
+  font-size: min(1.63vw, 3.2vh, 19px);
+}
+.simple #reload {
+  --icon: var(--dual7);
+}
+.simple #chat {
+  --icon: var(--dual8);
+}
+.simple #pause {
+  --icon: var(--dual9);
+}
+.simple #weapon #swap {
+  --icon: var(--dual10);
+}
+.simple #touch #use {
+  font-size: inherit;
+}
+.simple #hud #use:before {
+  content: none !important;
+  display: none !important;
+}
+.four #touch #shoot {
+  left: var(--in);
+  bottom: 48vh;
+  width: calc(1.4 * var(--b));
+}
+.four #touch #jet {
+  --r: 0.3;
+  --l: 0.4;
+}
+@media (max-height: 480px) {
+  .ranking :is(td, th) {
+    padding: 0.72vh 3px;
+  }
+  #lesson .quitLesson {
+    top: 23vh;
+  }
+  .course {
+    gap: 8px;
+  }
+  .simple #feed {
+    font-size: 12px;
+  }
+}
+
+#touch #shoulder {
+  --r: 4;
+  --l: 1.45;
+}
+#touch #orbit {
+  --r: 4.75;
+  --l: 2.92;
+}
+#touch #crouch {
+  --r: 5.25;
+  --l: 1.55;
+}
+
+#touch #shoulder {
+  font-size: calc(0.56 * var(--b));
+}
+.simple #touch #shoot {
+  bottom: 10vh;
+  right: var(--in);
+  width: min(24vh, 15vw, 145px);
+}
+.simple #touch #shoulder {
+  right: calc(var(--in) + var(--stick) + 2vw);
+  bottom: calc(13vh + 2 * var(--b));
+}
+.simple #touch #jump {
+  left: calc(var(--in) + var(--stick) + 1vw);
+  bottom: 30vh;
+}
+.simple #touch #crouch {
+  left: calc(var(--in) + var(--stick) + 1vw);
+  bottom: 44vh;
+}
+.simple #touch #orbit {
+  left: var(--in);
+  bottom: 46vh;
+}
+#touch #joystick.arming:not(.flying) {
+  border-color: rgba(255, 208, 86, 0.9);
+  box-shadow: 0 0 16px rgba(255, 198, 64, 0.35);
+}
+#touch #joystick.arming::after {
+  content: '↑ HOLD JET';
+  color: #ffd86b;
+}
+#touch #joystick.flying::after {
+  content: 'FLYING';
+  color: #8eeeff;
+}
+.touch:not(.simple):not(.four) #touch #shoot {
+  left: var(--in);
+  bottom: 47vh;
+  width: calc(1.32 * var(--b));
+}
+
+.fitting .field > * {
+  max-width: 56%;
+  min-width: 0;
+}
+.fitting .field {
+  padding: 0.45em 0;
+  border-bottom: 1px solid #fff2;
+}
+.panel .tailor {
+  position: sticky;
+  bottom: 0;
+  background: #132531;
+  padding: 0.5em 0;
+  gap: 4px;
+}
+.panel .tailor button {
+  padding: 0.55em 0.2em;
+  font-size: min(2vw, 16px);
+}
+#ping {
+  position: absolute;
+  top: 2vh;
+  left: 62%;
+  font: 12px D;
+  color: #fff;
+  text-shadow: 1px 1px 3px black;
+}
+
+#hud #touch button:is(#orbit, #crouch, #shoulder)::before {
+  content: none !important;
+  display: none !important;
+}

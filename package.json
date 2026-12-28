@@ -1,0 +1,44 @@
+{
+  "name": "naadan-junction-game",
+  "version": "1.4.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@colyseus/core": "^0.16.26",
+    "@colyseus/ws-transport": "^0.16.5",
+    "@dimforge/rapier3d-compat": "^0.21.0",
+    "colyseus.js": "^0.16.22",
+    "compression": "^1.8.1",
+    "express": "^4.22.3",
+    "three": "^0.180.0"
+  },
+  "devDependencies": {
+    "@ffmpeg-installer/ffmpeg": "^1.1.0",
+    "@types/compression": "^1.8.1",
+    "@types/express": "^4.17.25",
+    "@types/node": "^24.19.5",
+    "@types/three": "^0.180.0",
+    "esbuild": "^0.28.2",
+    "playwright-core": "^1.66.1",
+    "pngjs": "^7.0.0",
+    "sharp": "^0.35.6",
+    "tsx": "^4.23.16",
+    "typescript": "^5.9.3",
+    "vite": "^7.3.8"
+  },
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "server": "tsx server/start.ts",
+    "check": "tsc",
+    "build": "npm run check && vite build && node tools/build.mjs",
+    "start": "node server-dist/index.mjs",
+    "preview": "vite preview --host 0.0.0.0",
+    "test": "tsx --test tests/*.test.ts",
+    "play": "node server-dist/index.mjs --play",
+    "test:net": "node tests/net.mjs",
+    "test:browser": "node tests/smoke.mjs && node tests/rooms.mjs && node tests/mobile.mjs",
+    "test:heroes": "node tests/inspect.mjs",
+    "test:access": "node tests/access.mjs",
+    "test:casual": "node tests/casual.mjs"
+  }
+}

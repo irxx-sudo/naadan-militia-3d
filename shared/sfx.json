@@ -1,0 +1,86 @@
+{
+  "fire0": {
+    "url": "/sfx/fire0.mp3",
+    "source": "Audio/laserSmall_000.ogg"
+  },
+  "fire1": {
+    "url": "/sfx/fire1.mp3",
+    "source": "Audio/laserSmall_003.ogg"
+  },
+  "fire2": {
+    "url": "/sfx/fire2.mp3",
+    "source": "Audio/laserLarge_001.ogg"
+  },
+  "fire3": {
+    "url": "/sfx/fire3.mp3",
+    "source": "Audio/laserLarge_004.ogg"
+  },
+  "fire4": {
+    "url": "/sfx/fire4.mp3",
+    "source": "Audio/laserRetro_003.ogg"
+  },
+  "fire7": {
+    "url": "/sfx/fire7.mp3",
+    "source": "Audio/laserRetro_001.ogg"
+  },
+  "blast": {
+    "url": "/sfx/blast.mp3",
+    "source": "Audio/explosionCrunch_001.ogg"
+  },
+  "shield": {
+    "url": "/sfx/shield.mp3",
+    "source": "Audio/forceField_001.ogg"
+  },
+  "hit": {
+    "url": "/sfx/hit.mp3",
+    "source": "Audio/impactMetal_002.ogg"
+  },
+  "ignite": {
+    "url": "/sfx/ignite.mp3",
+    "source": "Audio/thrusterFire_000.ogg"
+  },
+  "jet": {
+    "url": "/sfx/jet.mp3",
+    "source": "Audio/spaceEngineSmall_000.ogg"
+  },
+  "boost": {
+    "url": "/sfx/boost.mp3",
+    "source": "Audio/forceField_003.ogg"
+  },
+  "engine": {
+    "url": "/sfx/engine.mp3",
+    "source": "Audio/engineCircular_002.ogg"
+  },
+  "load": {
+    "url": "/sfx/load.mp3",
+    "source": "RPG Sound Pack/inventory/metal-small2.wav"
+  },
+  "pickup": {
+    "url": "/sfx/pickup.mp3",
+    "source": "RPG Sound Pack/inventory/coin.wav"
+  },
+  "ui": {
+    "url": "/sfx/ui.mp3",
+    "source": "RPG Sound Pack/inventory/metal-small1.wav"
+  },
+  "step": {
+    "url": "/sfx/step.mp3",
+    "source": "RPG Sound Pack/inventory/cloth.wav"
+  },
+  "land": {
+    "url": "/sfx/land.mp3",
+    "source": "RPG Sound Pack/inventory/cloth-heavy.wav"
+  },
+  "fire5": {
+    "url": "/sfx/fire5.mp3",
+    "source": "RPG Sound Pack/battle/swing.wav"
+  },
+  "wind": {
+    "url": "/sfx/wind.mp3",
+    "source": "Wind.ogg"
+  },
+  "water": {
+    "url": "/sfx/water.mp3",
+    "source": "water.wav"
+  }
+}

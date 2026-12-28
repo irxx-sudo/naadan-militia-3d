@@ -1,0 +1,233 @@
+{
+  "models": {
+    "kunjumon": "/models/kunjumon.glb",
+    "ammini_amma": "/models/ammini_amma.glb",
+    "driver_babu": "/models/driver_babu.glb",
+    "shibu": "/models/shibu.glb",
+    "kasavu_rifle": "/models/kasavu_rifle.glb",
+    "auto_smg": "/models/auto_smg.glb",
+    "airburst_shotgun": "/models/airburst_shotgun.glb",
+    "thenga_launcher": "/models/thenga_launcher.glb",
+    "paddy_sniper": "/models/paddy_sniper.glb",
+    "urumi_knife": "/models/urumi_knife.glb",
+    "elaneer_shield": "/models/elaneer_shield.glb",
+    "chenda_cannon": "/models/chenda_cannon.glb",
+    "coconut_health": "/models/coconut_health.glb",
+    "ammo_crate": "/models/ammo_crate.glb",
+    "jetpack_fuel": "/models/jetpack_fuel.glb",
+    "boost_pad": "/models/boost_pad.glb",
+    "map": "/models/map.glb",
+    "map_colliders": "/models/map_colliders.glb"
+  },
+  "characters": [
+    "kunjumon",
+    "ammini_amma",
+    "driver_babu",
+    "shibu"
+  ],
+  "equipment": [
+    "kasavu_rifle",
+    "auto_smg",
+    "airburst_shotgun",
+    "thenga_launcher",
+    "paddy_sniper",
+    "urumi_knife",
+    "elaneer_shield",
+    "chenda_cannon",
+    "coconut_health",
+    "ammo_crate",
+    "jetpack_fuel",
+    "boost_pad"
+  ],
+  "bgm": {
+    "menu": "/audio/Main_menu_background_music.mp3",
+    "match": "/audio/gameplay audio loop.mp3"
+  },
+  "markers": {
+    "Spawn_01": [
+      -53,
+      0,
+      -12
+    ],
+    "Spawn_02": [
+      -51,
+      0,
+      32
+    ],
+    "Spawn_03": [
+      -17,
+      0,
+      43
+    ],
+    "Spawn_04": [
+      25,
+      0,
+      48
+    ],
+    "Spawn_05": [
+      52,
+      0,
+      15
+    ],
+    "Spawn_06": [
+      50,
+      0,
+      -36
+    ],
+    "Spawn_07": [
+      6,
+      0,
+      -30
+    ],
+    "Spawn_08": [
+      -19,
+      0,
+      -29
+    ],
+    "HealthPickup_01": [
+      -51.7,
+      3.5,
+      9
+    ],
+    "HealthPickup_02": [
+      -14,
+      3.7,
+      -19
+    ],
+    "HealthPickup_03": [
+      24,
+      7.12,
+      -40
+    ],
+    "HealthPickup_04": [
+      39,
+      0,
+      45
+    ],
+    "HealthPickup_05": [
+      0,
+      0,
+      41
+    ],
+    "HealthPickup_06": [
+      -27,
+      0,
+      -32
+    ],
+    "FuelPickup_01": [
+      -51,
+      2.6,
+      -38
+    ],
+    "FuelPickup_02": [
+      -40,
+      1.64,
+      22
+    ],
+    "FuelPickup_03": [
+      3,
+      4.25,
+      -19
+    ],
+    "FuelPickup_04": [
+      43,
+      0,
+      25
+    ],
+    "FuelPickup_05": [
+      12,
+      0,
+      33
+    ],
+    "FuelPickup_06": [
+      39,
+      0,
+      -30
+    ],
+    "AmmoPickup_01": [
+      -32,
+      2.2,
+      -11
+    ],
+    "AmmoPickup_02": [
+      22,
+      3.75,
+      -20
+    ],
+    "AmmoPickup_03": [
+      -7,
+      0,
+      -27
+    ],
+    "AmmoPickup_04": [
+      51,
+      0,
+      31
+    ],
+    "AmmoPickup_05": [
+      -11,
+      0,
+      34
+    ],
+    "AmmoPickup_06": [
+      9,
+      0,
+      12
+    ],
+    "ShieldPickup_01": [
+      19.5,
+      7.12,
+      -39
+    ],
+    "ShieldPickup_02": [
+      -52,
+      0,
+      47
+    ],
+    "ShieldPickup_03": [
+      47,
+      0,
+      47
+    ],
+    "ShieldPickup_04": [
+      -11,
+      0,
+      -9
+    ],
+    "BoostPad_01": [
+      -20,
+      0,
+      10
+    ],
+    "BoostPad_02": [
+      12,
+      0,
+      10
+    ],
+    "BoostPad_03": [
+      28,
+      0,
+      34
+    ],
+    "BoostPad_04": [
+      0,
+      0,
+      29
+    ],
+    "MapCenter": [
+      0,
+      0,
+      0
+    ],
+    "CameraPreview_01": [
+      -82,
+      79,
+      101
+    ],
+    "CameraPreview_02": [
+      4,
+      2.2,
+      12
+    ]
+  }
+}

@@ -1,0 +1,530 @@
+{
+  "kunjumon": {
+    "file": "/models/kunjumon.glb",
+    "bytes": 1056560,
+    "meshes": 2,
+    "materials": 2,
+    "textures": 1,
+    "joints": 20,
+    "animations": [
+      "Idle",
+      "Walk",
+      "Run",
+      "Sprint",
+      "Strafe_Left",
+      "Strafe_Right",
+      "Jump",
+      "Fall",
+      "Land",
+      "Jetpack_Fly",
+      "Aim",
+      "Shoot",
+      "Reload",
+      "Hit_Reaction",
+      "Eliminated",
+      "Victory",
+      "Emote"
+    ],
+    "anchors": [
+      "WeaponSocket_R",
+      "WeaponSocket_L",
+      "JetpackSocket",
+      "Thruster_R",
+      "Thruster_L"
+    ],
+    "meshBounds": [
+      [
+        -0.44493719935417175,
+        0.44493719935417175
+      ],
+      [
+        -0.19742727279663086,
+        1.7099798917770386
+      ],
+      [
+        -0.24705085158348083,
+        0.2426646500825882
+      ]
+    ]
+  },
+  "ammini_amma": {
+    "file": "/models/ammini_amma.glb",
+    "bytes": 1142224,
+    "meshes": 2,
+    "materials": 2,
+    "textures": 1,
+    "joints": 20,
+    "animations": [
+      "Idle",
+      "Walk",
+      "Run",
+      "Sprint",
+      "Strafe_Left",
+      "Strafe_Right",
+      "Jump",
+      "Fall",
+      "Land",
+      "Jetpack_Fly",
+      "Aim",
+      "Shoot",
+      "Reload",
+      "Hit_Reaction",
+      "Eliminated",
+      "Victory",
+      "Emote"
+    ],
+    "anchors": [
+      "WeaponSocket_R",
+      "WeaponSocket_L",
+      "JetpackSocket",
+      "Thruster_R",
+      "Thruster_L"
+    ],
+    "meshBounds": [
+      [
+        -0.40850961208343506,
+        0.40850961208343506
+      ],
+      [
+        -0.21979999542236328,
+        1.569981575012207
+      ],
+      [
+        -0.26547273993492126,
+        0.1847093552350998
+      ]
+    ]
+  },
+  "driver_babu": {
+    "file": "/models/driver_babu.glb",
+    "bytes": 1141616,
+    "meshes": 2,
+    "materials": 2,
+    "textures": 1,
+    "joints": 20,
+    "animations": [
+      "Idle",
+      "Walk",
+      "Run",
+      "Sprint",
+      "Strafe_Left",
+      "Strafe_Right",
+      "Jump",
+      "Fall",
+      "Land",
+      "Jetpack_Fly",
+      "Aim",
+      "Shoot",
+      "Reload",
+      "Hit_Reaction",
+      "Eliminated",
+      "Victory",
+      "Emote"
+    ],
+    "anchors": [
+      "WeaponSocket_R",
+      "WeaponSocket_L",
+      "JetpackSocket",
+      "Thruster_R",
+      "Thruster_L"
+    ],
+    "meshBounds": [
+      [
+        -0.4631510078907013,
+        0.4631510078907013
+      ],
+      [
+        -0.29450908303260803,
+        1.7799791097640991
+      ],
+      [
+        -0.2346363663673401,
+        0.2119760364294052
+      ]
+    ]
+  },
+  "shibu": {
+    "file": "/models/shibu.glb",
+    "bytes": 981864,
+    "meshes": 2,
+    "materials": 2,
+    "textures": 1,
+    "joints": 20,
+    "animations": [
+      "Idle",
+      "Walk",
+      "Run",
+      "Sprint",
+      "Strafe_Left",
+      "Strafe_Right",
+      "Jump",
+      "Fall",
+      "Land",
+      "Jetpack_Fly",
+      "Aim",
+      "Shoot",
+      "Reload",
+      "Hit_Reaction",
+      "Eliminated",
+      "Victory",
+      "Emote"
+    ],
+    "anchors": [
+      "WeaponSocket_R",
+      "WeaponSocket_L",
+      "JetpackSocket",
+      "Thruster_R",
+      "Thruster_L"
+    ],
+    "meshBounds": [
+      [
+        -0.4709569215774536,
+        0.4709569215774536
+      ],
+      [
+        -0.23365454375743866,
+        1.8174856901168823
+      ],
+      [
+        -0.22378182411193848,
+        0.1925181746482849
+      ]
+    ]
+  },
+  "kasavu_rifle": {
+    "file": "/models/kasavu_rifle.glb",
+    "bytes": 194180,
+    "meshes": 2,
+    "materials": 3,
+    "textures": 1,
+    "anchors": [
+      "Grip_R",
+      "Support_L",
+      "FX_Origin"
+    ],
+    "meshBounds": [
+      [
+        -0.045260000973939896,
+        0.045260000973939896
+      ],
+      [
+        -0.11283999681472778,
+        0.21699999272823334
+      ],
+      [
+        -0.29387998580932617,
+        0.6807600259780884
+      ]
+    ]
+  },
+  "auto_smg": {
+    "file": "/models/auto_smg.glb",
+    "bytes": 148496,
+    "meshes": 1,
+    "materials": 2,
+    "textures": 1,
+    "anchors": [
+      "Grip_R",
+      "Support_L",
+      "FX_Origin"
+    ],
+    "meshBounds": [
+      [
+        -0.050985001027584076,
+        0.050985001027584076
+      ],
+      [
+        -0.08030000329017639,
+        0.22220000624656677
+      ],
+      [
+        -0.2722499966621399,
+        0.4740999937057495
+      ]
+    ]
+  },
+  "airburst_shotgun": {
+    "file": "/models/airburst_shotgun.glb",
+    "bytes": 155036,
+    "meshes": 1,
+    "materials": 2,
+    "textures": 1,
+    "anchors": [
+      "Grip_R",
+      "Support_L",
+      "FX_Origin"
+    ],
+    "meshBounds": [
+      [
+        -0.05871399864554405,
+        0.05871399864554405
+      ],
+      [
+        -0.10416000336408615,
+        0.10911999642848969
+      ],
+      [
+        -0.2579199969768524,
+        0.7105200290679932
+      ]
+    ]
+  },
+  "thenga_launcher": {
+    "file": "/models/thenga_launcher.glb",
+    "bytes": 197324,
+    "meshes": 2,
+    "materials": 3,
+    "textures": 1,
+    "anchors": [
+      "Grip_R",
+      "Support_L",
+      "FX_Origin"
+    ],
+    "meshBounds": [
+      [
+        -0.08579999953508377,
+        0.08579999953508377
+      ],
+      [
+        -0.06347618997097015,
+        0.2600399851799011
+      ],
+      [
+        -0.579479992389679,
+        0.4501200020313263
+      ]
+    ]
+  },
+  "paddy_sniper": {
+    "file": "/models/paddy_sniper.glb",
+    "bytes": 173236,
+    "meshes": 2,
+    "materials": 3,
+    "textures": 1,
+    "anchors": [
+      "Grip_R",
+      "Support_L",
+      "FX_Origin"
+    ],
+    "meshBounds": [
+      [
+        -0.13367685675621033,
+        0.13367685675621033
+      ],
+      [
+        -0.12302606552839279,
+        0.24639999866485596
+      ],
+      [
+        -0.2903999984264374,
+        0.9081599712371826
+      ]
+    ]
+  },
+  "urumi_knife": {
+    "file": "/models/urumi_knife.glb",
+    "bytes": 179592,
+    "meshes": 1,
+    "materials": 2,
+    "textures": 1,
+    "anchors": [
+      "Grip_R"
+    ],
+    "meshBounds": [
+      [
+        -0.023679999634623528,
+        0.023679999634623528
+      ],
+      [
+        -0.04608000069856644,
+        0.041600000113248825
+      ],
+      [
+        -0.07807999849319458,
+        0.35519999265670776
+      ]
+    ]
+  },
+  "elaneer_shield": {
+    "file": "/models/elaneer_shield.glb",
+    "bytes": 185852,
+    "meshes": 2,
+    "materials": 3,
+    "textures": 1,
+    "anchors": [
+      "Grip_L"
+    ],
+    "meshBounds": [
+      [
+        -0.47088998556137085,
+        0.1931300014257431
+      ],
+      [
+        -0.3320100009441376,
+        0.3320100009441376
+      ],
+      [
+        -0.036890000104904175,
+        0.264739990234375
+      ]
+    ]
+  },
+  "chenda_cannon": {
+    "file": "/models/chenda_cannon.glb",
+    "bytes": 198496,
+    "meshes": 1,
+    "materials": 2,
+    "textures": 1,
+    "anchors": [
+      "Grip_R",
+      "Support_L",
+      "FX_Origin"
+    ],
+    "meshBounds": [
+      [
+        -0.14483878016471863,
+        0.14486610889434814
+      ],
+      [
+        -0.0761793851852417,
+        0.2498788833618164
+      ],
+      [
+        -0.2805500030517578,
+        0.6463500261306763
+      ]
+    ]
+  },
+  "coconut_health": {
+    "file": "/models/coconut_health.glb",
+    "bytes": 201032,
+    "meshes": 1,
+    "materials": 2,
+    "textures": 1,
+    "anchors": [],
+    "meshBounds": [
+      [
+        -0.3147599995136261,
+        0.3147599995136261
+      ],
+      [
+        0,
+        0.42641735076904297
+      ],
+      [
+        -0.18060000240802765,
+        0.2287600040435791
+      ]
+    ]
+  },
+  "ammo_crate": {
+    "file": "/models/ammo_crate.glb",
+    "bytes": 153700,
+    "meshes": 1,
+    "materials": 2,
+    "textures": 1,
+    "anchors": [],
+    "meshBounds": [
+      [
+        -0.3546000123023987,
+        0.3546000123023987
+      ],
+      [
+        0,
+        0.45506998896598816
+      ],
+      [
+        -0.20685000717639923,
+        0.22162500023841858
+      ]
+    ]
+  },
+  "jetpack_fuel": {
+    "file": "/models/jetpack_fuel.glb",
+    "bytes": 109072,
+    "meshes": 1,
+    "materials": 2,
+    "textures": 1,
+    "anchors": [],
+    "meshBounds": [
+      [
+        -0.24592553079128265,
+        0.2526249885559082
+      ],
+      [
+        0,
+        0.5418000221252441
+      ],
+      [
+        -0.13545000553131104,
+        0.13975000381469727
+      ]
+    ]
+  },
+  "boost_pad": {
+    "file": "/models/boost_pad.glb",
+    "bytes": 129312,
+    "meshes": 2,
+    "materials": 3,
+    "textures": 1,
+    "anchors": [],
+    "meshBounds": [
+      [
+        -0.5960000157356262,
+        0.5960000157356262
+      ],
+      [
+        0,
+        0.13199999928474426
+      ],
+      [
+        -0.5960000157356262,
+        0.5960000157356262
+      ]
+    ]
+  },
+  "map": {
+    "file": "/models/map.glb",
+    "bytes": 10243596,
+    "meshes": 24,
+    "materials": 5,
+    "textures": 4,
+    "anchors": [],
+    "meshBounds": [
+      [
+        -260,
+        260
+      ],
+      [
+        -2.259999990463257,
+        49.53940200805664
+      ],
+      [
+        -260,
+        260
+      ]
+    ]
+  },
+  "map_colliders": {
+    "file": "/models/map_colliders.glb",
+    "bytes": 298012,
+    "meshes": 32,
+    "materials": 1,
+    "textures": 0,
+    "anchors": [],
+    "meshBounds": [
+      [
+        -60.47999954223633,
+        60.47999954223633
+      ],
+      [
+        -3,
+        27
+      ],
+      [
+        -60.5,
+        60.5
+      ]
+    ]
+  }
+}

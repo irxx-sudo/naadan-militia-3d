@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: naadan-militia-3d
+    runtime: node
+    plan: free
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm run play
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: NODE_ENV
+        value: production
+      - key: MAX_ROOMS
+        value: "12"
