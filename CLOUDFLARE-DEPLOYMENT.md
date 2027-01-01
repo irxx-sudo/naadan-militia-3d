@@ -1,32 +1,19 @@
-# Cloudflare Pages Deployment Guide — V1.6.1
+# Cloudflare Pages for staging
 
-Frontend is **100% static** (`44 MB` total, `99` files, largest file `11 MB` — well inside Cloudflare Pages' **25 MiB per-file** and **20,000-file** free limits). **No Cloudflare R2 required.**
+Use [Pages Git integration](https://developers.cloudflare.com/pages/get-started/git-integration/) with [repository-specific access](https://developers.cloudflare.com/pages/configuration/git-integration/github-integration/). Select only irxx-sudo/naadan-militia-3d. Check for an existing project first. Preferred name is naadan-militia-3d. Configure this staging project's primary branch as staging/v1.6.1. Disable other branch previews, especially main. Keep secrets off Pages.
 
-## Dashboard Setup (Free Tier)
+| Setting | Value |
+| --- | --- |
+| Root | Repository root, leave blank |
+| Framework | None |
+| Build | `npm run build:client` |
+| Output | `dist` |
+| NODE_VERSION | 24.18.0 |
+| VITE_SERVER_URL | wss://naadan-militia-3d-v161-staging.onrender.com |
+| VITE_API_URL | Omit. Derived as HTTPS on the same host. |
 
-1. Push this repository to GitHub (verify `.env`, `node_modules/`, `dist/`, `server-dist/`, and `*.zip` are ignored).
-2. In **Cloudflare Dashboard → Workers & Pages → Create → Pages → Connect to Git**, select the repo.
-3. Configure build settings:
-   - **Production branch:** `main` (or staging branch first!)
-   - **Build command:** `npm run build:client`
-   - **Build output directory:** `dist`
-4. Add **PUBLIC** build-time Environment Variables (Settings → Environment Variables):
-   ```env
-   VITE_SERVER_URL=wss://naadan-militia-3d.onrender.com
-   VITE_API_URL=https://naadan-militia-3d.onrender.com
-   VITE_SUPABASE_URL=https://<your-project>.supabase.co
-   VITE_SUPABASE_PUBLISHABLE_KEY=<your-publishable-anon-key>
-   ```
-   *(Never add `SUPABASE_SERVICE_ROLE_KEY`, `DATABASE_URL`, or `ADMIN_PASSWORD_HASH` to Cloudflare Pages!)*
-5. Deploy and test on the generated `*.pages.dev` **staging URL** before pointing your custom domain or replacing the live site.
-6. Update `ORIGINS` on Render to include your exact `https://<project>.pages.dev` origin.
+Install dev dependencies. Keep NODE_ENV unset during dependency installation. For deterministic installs use `npm ci --include=dev && npm run build:client` if disabling the platform install. Initially omit both auth variables. Once verified, set VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY together using the project's public HTTPS origin and sb_publishable_ key. Rebuild for every change. Never set a service key, database URL or OAuth secret here.
 
-## Caching & Headers
-Automatically applied via `public/_headers`:
-- `/assets/*`: `public, max-age=31536000, immutable`
-- `/models/*`, `/art/*`, `/sfx/*`, `/audio/*`: `public, max-age=604800`
-- `/index.html`: `no-cache, must-revalidate`
-- `/sw.js`: `no-cache, no-store, must-revalidate`
+Copy the resulting HTTPS origin without a slash into Render ORIGINS. Register exact root and recovery URLs in Supabase. Do not allow wildcard preview domains. Invitation links originate on the active site. Check them from a second browser.
 
-## Rollback
-In Cloudflare Pages → Deployments, select the previous healthy deployment and click **Rollback to this deployment** (instant, zero downtime).
+The build generates dist/_headers with an explicit connect policy. Revalidate HTML, service worker and mutable assets. Only hashed assets are immutable. [Pages SPA routing](https://developers.cloudflare.com/pages/configuration/serving-pages/) handles navigation without a top-level 404.html. Verify a fresh visit and reload for both root and recovery, service worker activation, application manifest, icon, rigged hero and audio downloads, then an offline match after cache completion. Check live headers, particularly CSP and cache policy. See [what has run](STAGING-VERIFICATION.md).

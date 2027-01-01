@@ -1,23 +1,13 @@
-# Database Optimization Report — V1.6.1
+# Database verification and retention
 
-## What IS Stored in Supabase (Compact Only)
-- `junction.players`: identity UUID, username, avatar index, selected hero index, compact JSONB `save` (hero outfit indices + non-hardware preferences), aggregate counters (`kills`, `deaths`, `wins`, `matches`, `xp`, `best_streak`).
-- `junction.links`: friend relationships (`src`, `dst`, `accepted`).
-- `junction.filters`: mute / block flags.
-- `junction.messages`: private messages (max 320 chars, **30-day automatic retention**).
-- `junction.invites`: temporary room invites (3-minute expiration).
-- `junction.reports`: moderation reports.
-- `junction.matches`: **most recent 20 match summaries per player** (pruned automatically inside `record()`).
-- `junction.processed_games`: match UUID idempotency guard (**90-day automatic retention**).
+Local PGlite ran 001, 002 and 003 in order with a test auth.users table and simulated roles. All eight tables had RLS. Anonymous and authenticated direct message reads failed. Cases covered player and hero persistence, private thread isolation, friend direction, unread count, block, one-use invite, stale save rejection, personal mission data and denial of client-written competitive XP. This is not a live Supabase audit.
 
-## What Is NEVER Stored in Supabase
-- Player positions, rotations, inputs, bullets, shots, damage events, fuel, bot state, live scores, frames, graphics telemetry, GLB models, textures, audio, or unlimited chat history.
+## Accounting
 
-## Query Optimizations Implemented
-1. **15-second in-memory leaderboard cache** (`topCache`) invalidated only when `record()` finishes a match.
-2. **Partial leaderboard index** (`players_leaderboard` where `not hidden`) + `matches_played` index.
-3. **Pagination**: private messages fetch 25 messages per page (`before` cursor); older messages load on demand.
-4. **Idempotent match reward recording**: `processed_games` prevents double XP on retry/reconnect.
-5. **Debounced dirty saves** (`650 ms`) and **no hardware settings synced** across devices.
-6. **Zero gameplay-tick DB traffic**: all active combat runs in Colyseus RAM.
-7. **Free-tier pool tuning**: `max: 4`, `idleTimeoutMillis: 30000`, `connectionTimeoutMillis: 5000`.
+- The server mints UUIDv7 round identifiers. One SQL statement inserts the guard, inserts eligible authenticated summaries, updates aggregates and prunes to 19 previous summaries plus the new one. XP equals 30 plus 10 per kill plus 60 for a win. The client never supplies ranked points.
+- Measured 21 SQL submissions for 21 two-player completions. One submission changes several rows. Duplicate processing, a forced SQL error with rollback, retry, a 20-result history and expired replay were tested locally. Games older than 24 hours are rejected even after the 90-day guard is purged. Failed writes are logged without a durable retry queue. An outage during completion can lose a result.
+- Maximum four PostgreSQL connections. Menu inbox polling can make three statements per refresh including a conditional presence update. At a six-second interval a continuously open menu could make 600 inbox calls and 1,800 SQL statements per hour, plus Auth lookups. Verify actual usage under live conditions. No movement, live shots, fuel, simulation frames, media uploads or Supabase realtime channels are required.
+- Dirty account saves use a revision check. Up to 24 custom hero descriptions reference existing assets. Save whitelisting excludes hardware preferences and controls. Personal counters used for achievements and daily missions are separate from ranked totals. Local storage retains preferences, IndexedDB holds summaries and Cache Storage holds game files.
+- Private messages are paged 25 at a time, limited to 320 characters, and expire after 30 days. Invites expire after three minutes. Cleanup runs at startup and hourly while awake, so physical deletion can lag. Rankings are limited to 30 entries and cached by viewer for 15 seconds. History returns at most 20. The contacts query is capped at 100 and does not page beyond that. Review moderation report retention separately before public use.
+
+See [migration checks](SUPABASE-SETUP.md) and [cost model](HOSTING-AND-QUOTA-REPORT.md).
