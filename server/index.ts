@@ -526,13 +526,17 @@ export async function boot(port = Number(process.env.PORT || 2567), host = proce
       pingInterval: 5000,
       pingMaxRetries: 3,
     }),
+    gracefullyShutdown: false,
     greet: false,
   })
   server.define('quick', Junction)
   server.define('private', Junction)
   await server.listen(port, host)
   console.log('Junction online', http.address())
+  let closing = false
   const shutdown = (signal: string) => {
+    if (closing) return
+    closing = true
     console.log('Junction shutting down on', signal)
     Promise.resolve(server.gracefullyShutdown(false))
       .catch(() => {})
