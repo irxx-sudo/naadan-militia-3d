@@ -233,7 +233,9 @@ async function touch() {
   await button('offline').tap()
   await button('launch').tap()
   const end = await point(3, '#joystick')
-  assert(Math.abs(end.x - start.x - 54) < 3)
+  const snap = (px, extent) => Math.round(px * 50 / extent) * extent / 50
+  assert(Math.abs(end.x - snap(start.x + 54, 844)) < 3)
+  assert(Math.abs(end.y - snap(start.y - 45, 390)) < 3)
   console.log('Restart, skip, exit and layout drag/save passed')
   await button('pause').tap()
   await button('exit').tap()

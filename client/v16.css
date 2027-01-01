@@ -767,3 +767,8 @@ body.leftFire #touch #shoot {
     display: none !important;
   }
 }
+
+/* The menu section rule otherwise captures drags over the entire touch editor. */
+#ui > section.hud-customizer { pointer-events: none; }
+#ui > section.hud-customizer > .hc-top,
+#ui > section.hud-customizer > .hc-bottom { pointer-events: auto; }

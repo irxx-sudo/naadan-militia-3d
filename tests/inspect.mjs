@@ -27,6 +27,11 @@ try {
   await openGame(p)
   await p.locator('[data-act=skipWelcome]').click({ timeout: 25000 })
   await p.waitForSelector('.brand', { timeout: 25000 })
+  if (await p.locator('[data-act=gfxNoticeOk]').isVisible()) {
+    assert.match(await p.locator('.gfx-onboard').textContent(), /Enjoy enhanced graphics!/)
+    await click('gfxNoticeOk')
+    assert.equal(await p.locator('.gfx-onboard').count(),0)
+  }
   await shot('menu')
   await p.setViewportSize({ width: 844, height: 390 })
   await shot('small')

@@ -18,9 +18,24 @@ const click = (p, a) => p.locator('[data-act=' + a + ']:visible').first().click(
 try {
   const host = await open(browsers[0]),
     guest = await open(browsers[1])
+  let probes = 0, creates = 0
+  if (process.env.TEST_WAKE) {
+    await host.route('**/health', route => {
+      if (++probes === 1) return route.fulfill({ status: 502, contentType: 'text/html', body: '<title>502</title>' })
+      return route.continue()
+    })
+    host.on('request', r => {
+      if (r.method() === 'POST' && r.url().includes('/matchmake/create/private')) creates++
+    })
+  }
   await click(host, 'rooms')
   await click(host, 'create')
   await host.waitForFunction(() => check().room?.code)
+  if (process.env.TEST_WAKE) {
+    assert.equal(probes, 2)
+    assert.equal(creates, 1)
+    console.log('Recovered after simulated HTTP 502 with one room creation')
+  }
   const code = await host.evaluate(() => check().room.code)
   await click(guest, 'rooms')
   await guest.locator('#code').fill(code)
