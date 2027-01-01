@@ -159,7 +159,7 @@ export function login(g: HTMLElement, start: Start, back: () => void) {
   form(
     g,
     'Player account',
-    `<button formnovalidate value="google" class="primary">Continue with Google</button><input type="email" name="email" required placeholder="Email" autocomplete="email"><div class="pw-wrap"><input name="password" required type="password" minlength="10" placeholder="Password · 10+ characters" autocomplete="current-password"><button type="button" class="pw-eye" aria-label="Show password">Show</button></div><button value="email">Sign in</button><button value="create">Create account</button><button value="recover" formnovalidate>Forgot password?</button>`,
+    `${import.meta.env.VITE_AUTH_MODE === 'team-email' || import.meta.env.VITE_AUTH_MODE === 'email' ? '' : '<button formnovalidate value="google" class="primary">Continue with Google</button>'}${import.meta.env.VITE_AUTH_MODE === 'team-email' ? '<small>Verification and reset emails are limited to team testers during staging.</small>' : ''}<input type="email" name="email" required placeholder="Email" autocomplete="email"><div class="pw-wrap"><input name="password" required type="password" minlength="10" placeholder="Password · 10+ characters" autocomplete="current-password"><button type="button" class="pw-eye" aria-label="Show password">Show</button></div><button value="email">Sign in</button><button value="create">Create account</button><button value="recover" formnovalidate>Forgot password?</button>`,
     async (f, mode) => {
       const email = String(f.get('email')).trim(),
         password = String(f.get('password'))
