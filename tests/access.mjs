@@ -26,13 +26,18 @@ async function open(mobile = false) {
     errors.push(e.message)
     console.error(e)
   })
+  if (!mobile)
+    await p.addInitScript(
+      () =>
+        localStorage.getItem('junction.v1') ||
+        localStorage.setItem('junction.v1', JSON.stringify({ desktop: 2 })),
+    )
   await openGame(p, true)
   await button('tutorial').waitFor()
 }
 async function desktop() {
   await open()
-  await key('Tab')
-  await key('Tab')
+  assert.equal(await p.evaluate(() => document.activeElement?.getAttribute('data-act')), 'tutorial')
   await key('Enter')
   await stage(0)
   await key('ArrowRight')
@@ -79,7 +84,7 @@ async function desktop() {
   await shot('ranks')
   assert.match(await p.locator('#defeat').innerText(), /Coach/)
   await wait(() => check().p.dead > 0 && check().p.dead < 2)
-  assert.match(await p.locator('#defeat').innerText(), /Respawning in [12]/)
+  assert.match(await p.locator('#defeat').innerText(), /Respawning in\s+[12]/i)
   await button('practice').waitFor()
   assert.equal(await p.locator('#defeat').innerText(), '')
   console.log('Keyboard chat, live ranks, countdown, respawn passed')
@@ -103,15 +108,18 @@ async function desktop() {
       ' and saved onboarding passed',
   )
   await button('settings').click()
+  await button('stab-controls').click()
   await p.selectOption('[data-set=desktop]', '2')
   await button('mapping').click()
   await button('bind-KeyF').click()
   await key('KeyH')
+  assert.match(await button('bind-KeyF').innerText(), /Already used/i)
+  await key('KeyP')
   await key('Escape')
   await key('Escape')
   await button('offline').click()
   await button('launch').click()
-  await key('h')
+  await key('p')
   await wait(() => check().p.slots[0].n < 30)
   await key('Escape')
   await key('Enter')
@@ -214,6 +222,7 @@ async function touch() {
   await stage(1)
   await button('quitLesson').tap()
   await button('settings').tap()
+  await button('stab-controls').tap()
   await button('layout').tap()
   const start = await point(3, '#joystick')
   await touch('Start', start)
@@ -229,6 +238,7 @@ async function touch() {
   await button('pause').tap()
   await button('exit').tap()
   await button('settings').tap()
+  await button('stab-controls').tap()
   await button('layout').tap()
   await button('restore').tap()
   await button('saveLayout').tap()
@@ -251,6 +261,7 @@ async function touch() {
   console.log('Ground run, no automatic fire, tap to fire passed')
   for (const mode of [0, 1, 2]) {
     await button('settings').tap()
+  await button('stab-controls').tap()
     await p.selectOption('[data-set=touchMode]', String(mode))
     await p.locator('button.primary[data-act=back]').tap()
     await button('offline').tap()

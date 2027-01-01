@@ -22,6 +22,7 @@ async function page(custom = false) {
   await openGame(p, false)
   await p.locator('[data-act=skipWelcome]').click({ timeout: 25000 })
   if (custom) {
+    await click(p, 'characters')
     await click(p, 'creator')
     await p.selectOption('[data-part="11"]', '4')
     await click(p, 'saveHero')

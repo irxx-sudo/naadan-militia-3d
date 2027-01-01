@@ -21,7 +21,7 @@ const polar = (i: number, r: number) => [
 export function chatWheel(page: number) {
   selected = ''
   dx = dy = 0
-  $('chatShade').classList.toggle('lite', prefs.quality === 'Low')
+  $('chatShade').classList.toggle('lite', prefs.quality === 'Low' || prefs.quality === 'Battery Saver' || prefs.batterySaver)
   const pieces = [0, 9, 13, 3, 1, 5, 2, 4, 8, 12, 15, 17, 6, 7, 10, 11, 14, 16].slice(6 * page, 6 * page + 6)
   return `<section class="comms"><svg class="wheel" viewBox="0 0 600 600">
  <defs><radialGradient id="shine" gradientUnits="userSpaceOnUse" cx="300" cy="300" r="290"><stop offset=".3" stop-color="#ffb223"/><stop offset=".53" stop-color="#482e0b"/><stop offset=".76" stop-color="#67410e"/><stop offset="1" stop-color="#ffb721"/></radialGradient></defs>

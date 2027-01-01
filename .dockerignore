@@ -3,3 +3,4 @@
 !package-lock.json
 !server-dist
 !server-dist/**
+!tools/colyseus-id/**

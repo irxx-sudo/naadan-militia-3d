@@ -1,3 +1,5 @@
+Archived results. See [V1.5 verification and benchmarks](V15-VERIFICATION.md) for the current build.
+
 # V1.4 verification
 
 ## Combat and movement

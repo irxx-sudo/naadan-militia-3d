@@ -1,0 +1,2 @@
+# Pages provides native SPA fallback when no top-level 404.html is present.
+# Invitations and authentication returns use query parameters on the root path.

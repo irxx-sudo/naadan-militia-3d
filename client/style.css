@@ -1,8 +1,10 @@
 @font-face {
+  font-display:swap;
   font-family: D;
   src: url(/art/display.woff2);
 }
 @font-face {
+  font-display:swap;
   font-family: M;
   src: url(/art/mono.woff2);
 }
@@ -418,7 +420,7 @@ th {
 #village {
   position: fixed;
   inset: 0;
-  background: url(/art/village.png) center/100% 100% no-repeat;
+  background: url(/art/village.webp) center/100% 100% no-repeat;
   animation: breathe 23s ease-in-out infinite alternate;
   transform-origin: 50% 82%;
 }
@@ -790,51 +792,47 @@ progress {
   pointer-events: none;
 }
 #reticle {
-  width: 96px;
-  height: 96px;
-  overflow: visible;
-  opacity: var(--ro, 1);
-  transform: translate(-50%, -50%) scale(var(--rs, 1));
-  background: transparent;
-  filter: none;
+  width: 0;
+  height: 0;
+  opacity: var(--ro);
+  filter: drop-shadow(0 0 1px #000) drop-shadow(0 1px 1px #000);
+  transform: scale(var(--rs));
 }
-#reticle .l-top {
-  transform: translateY(calc(var(--gap, 0px) * -1));
+#reticle i,
+#reticle:after {
+  position: absolute;
+  width: 2px;
+  height: 7px;
+  left: -1px;
+  top: 0;
+  transform-origin: 1px 0;
+  background: #fff7df;
+  border-radius: 5px;
+  transform: rotate(var(--r, 0deg)) translateY(var(--gap, 5px));
 }
-#reticle .l-bot {
-  transform: translateY(var(--gap, 0px));
+#reticle:after {
+  content: '';
+  height: 2px;
+  transform: translateY(-1px);
 }
-#reticle .l-left {
-  transform: translateX(calc(var(--gap, 0px) * -1));
+#reticle i:nth-child(2) {
+  --r: 90deg;
 }
-#reticle .l-right {
-  transform: translateX(var(--gap, 0px));
+#reticle i:nth-child(3) {
+  --r: 180deg;
 }
-#reticle line,
-#reticle .ret-dot,
-#reticle .ret-dot-bg {
-  transition:
-    transform 0.08s ease-out,
-    opacity 0.14s ease-out;
-}
-#reticle .ret-sg,
-#reticle .ret-smg,
-#reticle .ret-mortar,
-#reticle .ret-sonic {
-  opacity: 0;
-  transition: opacity 0.14s ease-out;
+#reticle i:nth-child(4) {
+  --r: 270deg;
 }
 #hit,
 #confirmed {
-  width: 48px;
-  height: 48px;
+  width: 46px;
+  height: 46px;
+  background: var(--fx2) center/contain;
   opacity: 0;
-  background: none;
-  overflow: visible;
 }
-#hit.headshot .hit-x {
-  stroke: #ffcf33;
-  stroke-width: 2.3;
+#confirmed {
+  background-image: var(--fx3);
 }
 #arc {
   width: clamp(100px, 20vh, 210px);

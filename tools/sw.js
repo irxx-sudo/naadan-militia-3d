@@ -1,7 +1,11 @@
-const version='junction-14-APP_VERSION',urls=CACHE_LIST
+const version='junction-161-APP_VERSION',urls=CACHE_LIST
+// Defer bulky background music loops so first-launch SW install stays light on mobile data.
+// They are still cached automatically the first time they are fetched.
+const heavy=/^\/audio\/(Main_menu_background_music|gameplay audio loop)\.mp3$/
+const precache=urls.filter(u=>!heavy.test(u))
 self.addEventListener('install',e=>e.waitUntil((async()=>{
  const cache=await caches.open(version)
- for(let i=0;i<urls.length;i+=6)await cache.addAll(urls.slice(i,i+6).map(url=>new Request(url,{cache:'reload'})))
+ for(let i=0;i<precache.length;i+=6)await cache.addAll(precache.slice(i,i+6).map(url=>new Request(url,{cache:'default'})))
 })()))
 self.onmessage=e=>{if(e.data==='update')self.skipWaiting()}
 self.addEventListener('activate',e=>e.waitUntil((async()=>{
@@ -9,8 +13,13 @@ self.addEventListener('activate',e=>e.waitUntil((async()=>{
  await self.clients.claim()
 })()))
 async function serve(request,path){
- const response=await (await caches.open(version)).match(path)
- if(!response)return fetch(request)
+ const cache=await caches.open(version)
+ let response=await cache.match(path)
+ if(!response){
+  response=await fetch(request)
+  if(response.ok && response.status===200 && heavy.test(path))cache.put(path,response.clone()).catch(()=>{})
+  return response
+ }
  // Safari requests byte ranges for locally cached media.
  const range=request.headers.get('range')?.match(/^bytes=(\d+)-(\d*)$/)
  if(!range)return response
@@ -20,6 +29,6 @@ async function serve(request,path){
 }
 self.addEventListener('fetch',e=>{
  const u=new URL(e.request.url)
- if(e.request.method!=='GET'||u.origin!==location.origin||u.pathname.startsWith('/matchmake')||u.pathname.startsWith('/developer')||u.pathname==='/health')return
+ if(e.request.method!=='GET'||u.origin!==location.origin||u.pathname.startsWith('/matchmake')||u.pathname.startsWith('/developer')||u.pathname.startsWith('/api/')||u.pathname==='/health')return
  e.respondWith(serve(e.request,u.pathname==='/'?'/index.html':u.pathname))
 })

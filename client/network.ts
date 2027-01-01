@@ -3,9 +3,21 @@ import type { Client, Room } from 'colyseus.js'
 import { prefs } from './settings'
 import type { State, FX } from '../shared/sim'
 export type Lobby = {
+  searching: boolean
+  restricted: boolean
   balance?: Record<string, number>
   announcement?: string
-  members: { id: string; name: string; skin: number; ready: boolean; connected: boolean }[]
+  members: {
+    challenger: boolean
+    user?: string
+    level?: number
+    style: number[]
+    id: string
+    name: string
+    skin: number
+    ready: boolean
+    connected: boolean
+  }[]
   host: string
   code: string
   phase: string
@@ -19,8 +31,39 @@ export type Lobby = {
 export const endpoint =
   import.meta.env.VITE_SERVER_URL ||
   (location.protocol === 'https:' ? 'wss://' : 'ws://') +
-    // Vite dev and preview use a separate server. Otherwise the page and server share an origin.
-    (['5173', '4173'].includes(location.port) ? location.hostname + ':2567' : location.host)
+    (import.meta.env.DEV ? location.hostname + ':2567' : location.host)
+
+// Cross-origin API base (Cloudflare Pages frontend -> Render backend)
+export const apiBase = (
+  import.meta.env.VITE_API_URL || endpoint.replace(/^wss:/, 'https:').replace(/^ws:/, 'http:')
+).replace(/\/$/, '')
+
+// A cached PWA can start while the free service is asleep. Retry only the
+// idempotent health probe. Replaying a room creation could leave ghost rooms.
+let wake: AbortController | undefined
+async function ready(signal: AbortSignal, waiting: () => void) {
+  const health = new URL('/health', apiBase + '/')
+  const until = Date.now() + 90000
+  while (!signal.aborted && navigator.onLine && Date.now() < until) {
+    const probe = new AbortController()
+    const cancel = () => probe.abort()
+    signal.addEventListener('abort', cancel)
+    const timer = setTimeout(cancel, 9000)
+    try {
+      const res = await fetch(health, { cache: 'no-store', signal: probe.signal })
+      if (res.ok && (await res.json()).ok === true) return
+    } catch {
+      // Render can return a temporary HTML page during startup.
+    } finally {
+      clearTimeout(timer)
+      signal.removeEventListener('abort', cancel)
+    }
+    if (signal.aborted) break
+    waiting()
+    await new Promise((resolve) => setTimeout(resolve, 2200))
+  }
+  throw Error('Service unavailable')
+}
 let api: Client
 export let room: Room | undefined,
   ping = 0,
@@ -54,6 +97,9 @@ export async function join(
     }
     room = r
     status = 'Connected'
+    r.onMessage('squad', (detail) => {
+      if (room === r) dispatchEvent(new CustomEvent('squad', { detail }))
+    })
     r.onMessage('notice', (message: string) => {
       if (r === room) hooks.notice(message)
     })
@@ -71,6 +117,12 @@ export async function join(
       if (room === r) hooks.chat(m.id, m.line)
     })
     r.onLeave(async (code) => {
+      if (code === 4003 && attempt === epoch) {
+        const results = document.body.dataset.screen === 'results'
+        leave()
+        if (!results) hooks.error('Squad matchmaking ended')
+        return
+      }
       if (code === 4002 && attempt === epoch) {
         leave()
         hooks.error('Removed by host')
@@ -106,7 +158,32 @@ export async function join(
     hooks.changed()
   }
   try {
+    wake?.abort()
+    const controller = (wake = new AbortController())
+    await ready(controller.signal, () => {
+      if (attempt === epoch && status === 'Connecting') {
+        status = 'Starting multiplayer server · allow a minute'
+        hooks.changed()
+      }
+    })
+    if (attempt !== epoch) return
     api ??= new (await import('colyseus.js')).Client(endpoint)
+    if (kind === 'quick') {
+      const listing = await fetch(new URL('/api/opponents', apiBase + '/'), {
+        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(10000)]),
+        cache: 'no-store',
+      })
+        .then((r) => r.json())
+        .catch(() => null)
+      if (listing?.room) {
+        code = listing.room
+        kind = 'challenge'
+        info.challenge = true
+      }
+    }
+    if (document.body.dataset.account)
+      Object.assign(info, await (await import('./account')).api('ticket', { room: code }))
+    if (attempt !== epoch) return
     const r =
       kind === 'quick'
         ? await api.joinOrCreate('quick', info)
@@ -123,13 +200,15 @@ export async function join(
         ? 'Room full or match underway'
         : /not found|not defined|invalid room/i.test(e.message) || [4212, 4213].includes(e.code)
           ? 'Room not found'
-          : 'Server unavailable. Offline battle is available.',
+          : 'Server temporarily unavailable · Offline mode available',
     )
   }
 }
 export function leave() {
+  dispatchEvent(new Event('clearsquad'))
   tune(factory)
   epoch++
+  wake?.abort()
   room?.leave()
   room = undefined
   lobby = undefined

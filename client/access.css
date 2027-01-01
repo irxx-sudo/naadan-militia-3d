@@ -272,62 +272,57 @@ select:focus-visible {
   width: var(--stick);
   height: var(--stick);
   border-radius: 50%;
-  background: rgba(12, 19, 25, 0.24);
-  border: 1px solid rgba(255, 255, 255, 0.24);
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.24);
+  background: #0b1c2dc9;
+  border: 2px solid #ffdb80;
+  box-shadow: 0 3px 12px #070a0d66;
 }
 .simple #joystick {
   left: var(--in);
 }
 .simple #touch #joystick:before {
-  content: none;
-  display: none;
+  content: '';
+  position: absolute;
+  inset: 0;
+  mask: var(--plate) center/contain no-repeat;
+  background: #fff1ce;
+}
+.simple #joystick {
+  --plate: var(--dual0);
 }
 .simple #knob {
   z-index: 1;
-  width: 34%;
-  border: 1.5px solid rgba(255, 255, 255, 0.78);
+  width: 33%;
+  border: none;
   aspect-ratio: 1;
   border-radius: 50%;
-  background: radial-gradient(circle at 38% 35%, rgba(255, 255, 255, 0.5), rgba(190, 215, 230, 0.22));
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.34);
+  background: var(--dual1) center/contain no-repeat;
 }
 .simple #touch #joystick.flying {
-  border-color: rgba(88, 224, 255, 0.9);
-  box-shadow: 0 0 18px rgba(48, 196, 255, 0.45);
+  outline: 3px solid #42dfff;
+  box-shadow: 0 0 20px #28b4ff;
 }
 .simple #joystick #knob:before {
   content: '';
   position: absolute;
-  inset: -12%;
+  inset: -8%;
   border-radius: 50%;
-  background: conic-gradient(rgba(120, 226, 255, 0.85) var(--tank), rgba(255, 255, 255, 0.12) 0);
-  mask: radial-gradient(transparent 64%, black 66%);
-  -webkit-mask: radial-gradient(transparent 64%, black 66%);
-}
-.simple #touch #joystick.cooldown #knob:before {
-  background: conic-gradient(rgba(255, 96, 76, 0.85) var(--tank), rgba(255, 255, 255, 0.12) 0);
+  background: conic-gradient(#ffe680 var(--tank), transparent 0);
+  mask: radial-gradient(transparent 61%, black 62%);
 }
 .simple #knob {
   position: relative;
 }
 .simple #touch #joystick::after {
-  content: '';
+  content: attr(aria-label);
   position: absolute;
-  top: 105%;
-  padding: 0.16em 0.55em;
-  background: rgba(10, 16, 22, 0.52);
-  color: rgba(255, 255, 255, 0.9);
-  border-radius: 12px;
+  top: 104%;
+  padding: 0.2em 0.65em;
+  background: #0e1a25ee;
+  color: ivory;
+  border-radius: 20px;
   white-space: nowrap;
-  font: 600 clamp(9px, 1.9vh, 12px) Arial, sans-serif;
-  letter-spacing: 0.06em;
+  font: clamp(10px, 2.25vh, 16px) D;
   text-transform: uppercase;
-  opacity: 0;
-  transition: opacity 0.15s;
-}
-.simple #touch #joystick:is(.arming, .flying)::after {
-  opacity: 1;
 }
 .simple #touch :is(#chat, #aim) {
   bottom: calc(12vh + var(--stick));
@@ -366,11 +361,14 @@ select:focus-visible {
   --icon: var(--dual10);
 }
 .simple #touch #use {
-  font-size: inherit;
+  font-size: 0;
 }
 .simple #hud #use:before {
-  content: none !important;
-  display: none !important;
+  content: '';
+  mask: var(--dual11) center/contain no-repeat;
+  background: currentColor;
+  width: 80%;
+  aspect-ratio: 1;
 }
 .four #touch #shoot {
   left: var(--in);
@@ -434,16 +432,15 @@ select:focus-visible {
   bottom: 46vh;
 }
 #touch #joystick.arming:not(.flying) {
-  border-color: rgba(255, 208, 86, 0.9);
-  box-shadow: 0 0 16px rgba(255, 198, 64, 0.35);
+  outline: 3px solid var(--acid);
 }
 #touch #joystick.arming::after {
-  content: '↑ HOLD JET';
-  color: #ffd86b;
+  content: '↑ JET';
+  color: #ffda55;
 }
 #touch #joystick.flying::after {
   content: 'FLYING';
-  color: #8eeeff;
+  color: #9efbff;
 }
 .touch:not(.simple):not(.four) #touch #shoot {
   left: var(--in);

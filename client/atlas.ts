@@ -4,7 +4,7 @@ export const sprites: T.Texture[] = []
 export async function loadAtlas() {
   await Promise.all([controlMasks(), dualAtlas()])
   const src = new Image()
-  src.src = '/art/combat.png'
+  src.src = '/art/combat.webp'
   await src.decode()
   for (let i = 0; i < 16; i++) {
     const tile = document.createElement('canvas'),
@@ -40,7 +40,7 @@ export async function loadAtlas() {
 // touch target can change colour and opacity without a second sprite sheet.
 async function controlMasks() {
   const image = new Image()
-  image.src = '/art/controls.png'
+  image.src = '/art/controls.webp'
   await image.decode()
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = 128
@@ -61,7 +61,7 @@ async function controlMasks() {
 
 async function dualAtlas() {
   const image = new Image()
-  image.src = '/art/naadan-controls-atlas.png'
+  image.src = '/art/naadan-controls-atlas.webp'
   await image.decode()
   // Supplied 1536 x 1024 sheet has unequal cell margins.
   const x = [244, 591, 946, 1290],

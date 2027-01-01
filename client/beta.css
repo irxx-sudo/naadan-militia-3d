@@ -1,0 +1,253 @@
+#gate {
+  position: fixed;
+  inset: 0;
+  z-index: 25;
+  background:
+    linear-gradient(0deg, #071b27a6, transparent 52%),
+    url(/art/loading.webp) center/cover;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding: var(--y) var(--x);
+}
+#gate .mark {
+  position: absolute;
+  top: 6%;
+  left: 5%;
+  width: min(39vw, 66vh);
+  filter: drop-shadow(0 6px 8px #06101577);
+}
+#gate section,
+.socialBox {
+  background: linear-gradient(150deg, #172e3af5, #101b22f2);
+  border: 1px solid #ffd37d88;
+  border-radius: 18px;
+  padding: clamp(12px, 3vh, 30px);
+  box-shadow: 0 18px 50px #08111366;
+  overflow: auto;
+  touch-action: pan-y;
+}
+#gate section {
+  width: min(420px, 46vw);
+  max-height: 93dvh;
+  text-align: center;
+  display: grid;
+  gap: 1.25vh;
+}
+#gate h1 {
+  font: clamp(24px, 5vh, 48px) D;
+  margin: 0;
+  text-transform: uppercase;
+}
+#gate small,
+#gate strong {
+  color: #ffd276;
+  font: clamp(11px, 2vh, 17px) M;
+}
+#gate button {
+  width: 100%;
+  min-height: clamp(32px, 6.5vh, 56px);
+}
+.faces {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+}
+#gate .faces button {
+  width: clamp(36px, 10vh, 76px);
+  padding: 0;
+  overflow: hidden;
+  aspect-ratio: 1;
+}
+.faces img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.faces [aria-pressed='true'] {
+  outline: 2px solid var(--acid);
+}
+@media (orientation: portrait) {
+  #gate {
+    display: none;
+  }
+}
+#hud #time:has(small) {
+  clip-path: none;
+  overflow: visible;
+  width: min(31vw, 13em);
+}
+#hud #time:has(small) :is(b, em) {
+  font-size: 0.91em;
+  clip-path: none;
+  padding: 0;
+}
+#time small {
+  position: absolute;
+  top: 105%;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #10212dd9;
+  color: #ffce5f;
+  border-radius: 5px;
+  padding: 2px 9px;
+  white-space: nowrap;
+  font: 0.75em M;
+}
+#hud #touch button:not(.off) {
+  background-color: #0b1f2edb;
+  border-color: #ffe49d;
+  box-shadow: 0 2px 5px #1117;
+}
+#hud #touch #shoot {
+  border: 2px solid #ffc952;
+  background-color: #342709ee;
+  box-shadow: 0 0 0 3px #ffba3733;
+}
+#hud #touch #shoot:after {
+  content: '';
+  position: absolute;
+  inset: -5px;
+  border-radius: 100%;
+}
+#hud #touch #joystick {
+  background-color: #102331b8;
+  border-color: #ffe6b2;
+}
+#joystick .remaining {
+  position: absolute;
+  inset: -5px;
+  border-radius: 50%;
+  pointer-events: none;
+  background: conic-gradient(#61d6ff var(--tank), #13263688 0);
+  mask: radial-gradient(closest-side, transparent 94%, black 95%);
+}
+#hud #reticle {
+  filter: drop-shadow(0 1px 2px black);
+}
+#gate form {
+  display: grid;
+  gap: 1vh;
+}
+#gate :is(input, select) {
+  width: 100%;
+  min-height: 36px;
+}
+#gate output {
+  color: #ffe6a2;
+}
+.socialBox {
+  color: #f9f5e8;
+  width: min(830px, 91vw);
+  max-height: 90dvh;
+  margin: auto;
+}
+.socialBox::backdrop {
+  background: #06111ac4;
+}
+.socialBox :is(article, form, .socialNav) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5em;
+  margin: 0.6em 0;
+}
+.socialBox article {
+  background: #31434e94;
+  padding: 0.7em;
+  border-radius: 9px;
+  border: 1px solid #92b4d041;
+}
+.socialBox :is(details, input) {
+  flex: 1;
+  min-width: 135px;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.socialBox :is(summary, b, output) {
+  color: #ffcd57;
+  cursor: pointer;
+}
+.socialBox img,
+.custom img {
+  width: 44px;
+  height: 44px;
+  border-radius: 8px;
+  object-fit: cover;
+}
+.socialBox button {
+  margin: 2px;
+}
+#thread {
+  min-height: 18vh;
+  max-height: 33vh;
+  overflow-y: auto;
+  touch-action: pan-y;
+}
+#thread p {
+  overflow-wrap: anywhere;
+}
+[data-act='friends'][data-count]:not([data-count='']):after {
+  content: attr(data-count);
+  background: #d44627;
+  padding: 1px 6px;
+  border-radius: 14px;
+  color: white;
+}
+body[data-screen='lobby'] :is(.row, .pill),
+.tailor,
+.custom {
+  flex-wrap: wrap;
+  gap: 5px;
+}
+body[data-screen='lobby'] .pill button,
+.custom button,
+.tailor button {
+  font-size: 0.85em;
+  padding: 5px 10px;
+}
+.home .tabs button {
+  padding-inline: 0.63em;
+}
+@media (max-width: 970px) {
+  .home .tabs button {
+    padding-inline: 0.4em;
+    font-size: 0.95em;
+  }
+  .socialBox button {
+    padding: 0.45em;
+  }
+}
+#labels .partyTag {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  color: #ffdb80;
+  font: clamp(10px, 1.65vh, 16px) D;
+  background: #112533ed;
+  border: 1px solid #afc3ce77;
+  padding: 0.35em 0.6em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border-radius: 0.5em;
+  max-width: 12vw;
+  display: block;
+}
+#labels .partyTag[hidden] {
+  display: none !important;
+}
+#portrait {
+  z-index: 40;
+}
+body:not([data-entry]) #village {
+  background: none;
+  animation: none;
+}
+@media (min-width: 1000px) {
+  #gate section {
+    width: min(360px, 32vw);
+  }
+  #gate .faces button {
+    width: min(6vw, 68px);
+  }
+}

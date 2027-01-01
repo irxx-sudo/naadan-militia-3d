@@ -1,0 +1,7 @@
+{
+  "name": "junction-colyseus-id",
+  "version": "1.0.0",
+  "private": true,
+  "main": "index.cjs",
+  "dependencies": { "current-id": "npm:nanoid@3.3.20" }
+}

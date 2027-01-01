@@ -102,8 +102,7 @@ export class Bot {
       .filter((p) => p !== self && !p.dead && (!self.team || self.team !== p.team))
       .sort((x, y) => dist(x.p, a) - dist(y.p, a))
     const visible = candidates.find((p) => available(p) && dist(a, p.p) < 63 && los(up(p.p, 1)))
-    const enemy = visible || candidates[0]
-    if (!enemy) return u
+    if (!candidates.length) return u
     if (visible) this.memory = [...visible.p]
     if (!visible && this.memory.length && dist(this.memory, a) < 2) this.memory = []
     if (!this.roam.length || dist(a, this.roam) < 2 || this.stuck > 4) {
@@ -151,25 +150,26 @@ export class Bot {
     const hiding = this.cover.length && now < this.coverUntil
     if (hiding) goal = this.cover
     if (need) goal = need.p
-    if (this.stuck >= 2) {
+    if (this.stuck >= 4) {
       this.path = []
       this.repath = 0
     }
     let dest = goal
     if ((!visible || need || hiding) && !los(up(goal))) {
-      if (now >= this.repath || enemy.id !== this.target) {
+      if (now >= this.repath || (visible && visible.id !== this.target)) {
         this.path = route(a, goal)
         this.repath = now + 1.5
       }
       while (this.path.length && dist(this.path[0], a) < 1.45) this.path.shift()
       dest = this.path[0] || goal
     }
-    if (enemy.id !== this.target || (!this.seen && visible)) {
-      this.target = enemy.id
+    if (visible && (visible.id !== this.target || !this.seen)) {
+      this.target = visible.id
       this.wait = now + [1.05, 0.58, 0.3][d] * ai.reaction
     }
+    if(!visible)this.target=''
     this.seen = !!visible
-    const t = sub(up(enemy.p, 0.98), eye),
+    const t = visible?sub(up(visible.p,.98),eye):[0,0,0],
       noise = [0.18, 0.095, 0.052][d] / ai.accuracy
     const dir = sub(dest, a),
       yaw = Math.atan2(dir[0], -dir[2])
@@ -194,15 +194,15 @@ export class Bot {
     if (this.last.length && dist(a, this.last) < 0.28) this.stuck++
     else this.stuck = 0
     this.last = a
-    const obstacle = this.stuck >= 2 && Math.hypot(u.x, u.z) > 0.4 && Math.hypot(self.v[0], self.v[2]) < 1
+    const obstacle = this.stuck >= 4 && Math.hypot(u.x, u.z) > 0.4 && Math.hypot(self.v[0], self.v[2]) < 1
     const escape = visible && self.hp < 40 && r < 12 && !hiding
     if (
       ai.flight &&
       self.ground &&
       !self.cooldown &&
       self.fuel > rules.fuel * 0.32 &&
-      now > this.flyUntil + 6 / ai.flight &&
-      (obstacle || (dir[1] > 1.6 && r < 11) || escape)
+      now > this.flyUntil + 8 / ai.flight &&
+      ((obstacle && this.stuck>=7) || (dir[1] > 1.6 && r < 11) || escape)
     )
       this.flyUntil = now + (escape ? 0.38 : 0.55)
     u.fly = now < this.flyUntil && self.fuel > 1 && a[1] < 12
@@ -212,7 +212,7 @@ export class Bot {
       self.ground &&
       now > this.nextJump &&
       (obstacle || (dir[1] > 0.45 && dir[1] < 1.25))
-    if (u.jump) this.nextJump = now + 4 / ai.jump
+    if (u.jump) this.nextJump = now + 5 / ai.jump
     if (this.stuck >= 3) u.x = Math.sin(now * 2) > 0 ? 1 : -1
     if (!stock.n && !stock.reserve && !self.slots[1 - self.slot].n) u.fire = false
     u.use = !visible

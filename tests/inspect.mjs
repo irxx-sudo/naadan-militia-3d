@@ -41,6 +41,7 @@ try {
   await p.waitForFunction(() => !!document.fullscreenElement)
   await click('fullscreen')
   await p.waitForFunction(() => !document.fullscreenElement)
+  await click("dismissGuide")
   await p.setViewportSize({ width: 1440, height: 810 })
   for (const a of ['map', 'profile', 'settings', 'joinDialog', 'rooms']) {
     await click(a)
@@ -92,7 +93,7 @@ try {
     await p.keyboard.press('v')
     await p.keyboard.down('w')
     await p.waitForTimeout(340)
-    await p.keyboard.press('j')
+    await p.keyboard.press('b')
     await p.waitForTimeout(160)
     await p.keyboard.down('Space')
     await p.mouse.down()

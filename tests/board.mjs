@@ -20,6 +20,7 @@ try {
       .click()
   await click('skipWelcome')
   await click('settings')
+  await click('stab-controls')
   await p.selectOption('[data-set=desktop]', '1')
   await click('back')
   await click('offline')

@@ -85,12 +85,13 @@ function tip(text: string, highlight = '') {
   prompt = text
   document.querySelectorAll('.guide').forEach((el) => el.classList.remove('guide'))
   if (mobile && highlight) $(highlight).classList.add('guide')
+  const pct = Math.round(((stage + 1) / 5) * 100)
   $('lesson').innerHTML =
     stage === 5
       ? text
         ? '<div class="hint">' + text + '</div>'
         : ''
-      : `<div class="course"><button data-act="repeatStage" aria-label="Restart step">↻</button><div><small>${titles.map((_, i) => (i < stage ? '✓' : i === stage ? '◆' : '○')).join(' ')}　${stage + 1} / 5</small><strong>${titles[stage]}</strong></div><button data-act="nextStage">Skip ›</button></div><div class="hint">${text}</div><button class="quitLesson" data-act="quitLesson">End tutorial</button>`
+      : `<div class="course"><button data-act="repeatStage" aria-label="Restart step">↻</button><div><small>TRAINING GROUND · ${stage + 1} / 5 (${pct}%)</small><strong>${titles[stage]}</strong><div class="course-bar"><i style="width:${pct}%"></i></div></div><button data-act="nextStage">Skip ›</button></div><aside class="course-list">${titles.map((t, i) => `<div class="${i < stage ? 'done' : i === stage ? 'now' : ''}">${i < stage ? '✓' : i === stage ? '◆' : '○'} ${t}</div>`).join('')}</aside><div class="hint">${text}</div><button class="quitLesson" data-act="quitLesson">End tutorial</button>`
 }
 export function update(g: Game, p: Player, events: FX[]) {
   if (stage < 0) return false
@@ -128,7 +129,7 @@ export function update(g: Game, p: Player, events: FX[]) {
         ? mobile
           ? 'Swipe the view to turn'
           : prefs.desktop === 0
-            ? 'Move the mouse after clicking, or use look keys'
+            ? 'Click and move the mouse or trackpad'
             : 'Turn with ' + key('ArrowLeft') + ' / ' + key('ArrowRight')
         : mobile
           ? 'Light drag walks · Full drag runs to the gold ring'

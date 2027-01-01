@@ -112,3 +112,56 @@ test('two Colyseus clients see one pickup, synced damage and score, then play a 
     await server.gracefullyShutdown(false)
   }
 })
+
+test('opt-in squad queue, host restrictions, cancellation, two teams and return to party', async () => {
+  const { server, http } = await boot(0, '127.0.0.1')
+  try {
+    const addr = http.address()
+    assert(addr && typeof addr !== 'string')
+    const host = '127.0.0.1:' + addr.port
+    const client = () => new Client('ws://' + host)
+    const lookup = async () => (await (await fetch('http://' + host + '/api/opponents')).json()).room
+    const a = await client().create('private', { teams: true, max: 4 })
+    listen(a)
+    const b = await client().joinById(a.roomId)
+    listen(b)
+    const room = matchMaker.getLocalRoomById(a.roomId) as Junction
+    const join = async () => {
+      const p = await client().joinById(a.roomId, { challenge: true })
+      listen(p)
+      return p
+    }
+    b.send('search')
+    a.send('search')
+    await sleep(120)
+    assert.equal(await lookup(), undefined)
+    b.send('ready')
+    await wait(() => room.members.get(b.sessionId)!.ready)
+    a.send('search')
+    await wait(() => room.searching)
+    assert.equal(await lookup(), a.roomId)
+    await join()
+    a.send('cancelSearch')
+    await wait(() => !room.searching && room.members.size === 2)
+    assert.equal(await lookup(), undefined)
+    a.send('search')
+    await wait(() => room.searching)
+    const c = await join(),
+      d = await join()
+    await wait(() => room.countdown > 0)
+    assert.equal(await lookup(), undefined)
+    room.countdown = 0.05
+    await wait(() => room.phase === 'playing')
+    const team = (p: Room) => room.game!.s.players.find((m) => m.id === p.sessionId)!.team
+    assert.equal(team(a), team(b))
+    assert.equal(team(c), team(d))
+    assert.notEqual(team(a), team(c))
+    room.game!.s.left = 0.05
+    await wait(() => room.phase === 'lobby' && room.members.size === 2)
+    assert.deepEqual([...room.members.keys()], [a.sessionId, b.sessionId])
+    await b.leave()
+    await a.leave()
+  } finally {
+    await server.gracefullyShutdown(false)
+  }
+})

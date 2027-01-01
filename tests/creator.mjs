@@ -20,6 +20,7 @@ try {
       .click()
   await openGame(p, true)
   await click('skipWelcome')
+  await click('characters')
   await click('creator')
   await click('randomHero')
   await p.waitForTimeout(300)

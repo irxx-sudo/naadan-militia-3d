@@ -1,15 +1,18 @@
 services:
   - type: web
-    name: naadan-militia-3d
+    name: naadan-militia-3d-v161-staging
+    branch: staging/v1.6.1
     runtime: node
+    region: singapore
     plan: free
-    buildCommand: npm ci --include=dev && npm run build
-    startCommand: npm run play
+    buildCommand: npm ci --include=dev && npm run build:server
+    startCommand: npm start
     healthCheckPath: /health
+    autoDeployTrigger: "off"
     envVars:
       - key: NODE_VERSION
-        value: "24"
+        value: ">=24.16.0 <25.0.0"
       - key: NODE_ENV
         value: production
-      - key: MAX_ROOMS
-        value: "12"
+      - key: HOST
+        value: 0.0.0.0

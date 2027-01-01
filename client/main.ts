@@ -1,4 +1,21 @@
+import { community, openSocial, closeCommunity } from './community'
 import { wardrobe, styleOf } from '../shared/style'
+import { presetList, presetDescriptions, normalizePreset } from './graphics'
+import {
+  enterFullscreen,
+  toggleFullscreen,
+  isFullscreen,
+  isGuideDismissed,
+  dismissGuide,
+  fullscreenGuideHTML,
+  triggerInstallPrompt,
+} from './fullscreen'
+import {
+  dailyMissions,
+  ensureMissionState,
+  recordMatchMissions,
+  achievements,
+} from './missions'
 import * as layouts from './layout'
 import * as lesson from './training'
 import * as ranks from './ranks'
@@ -29,11 +46,11 @@ import {
   sub,
 } from '../shared/config'
 import lines from '../shared/dialogues.json'
-import { prefs, volume, qualityLabels, targetFps, save, $, esc, mobile, fmt } from './settings'
+import { prefs, volume, save, $, esc, mobile, fmt } from './settings'
 import * as view from './render'
 import * as controls from './input'
 import * as net from './network'
-import { contact, music, unlock, sound, levels, audioInfo } from './audio'
+import { contact, music, unlock, sound, levels, audioInfo, chime } from './audio'
 import { tune } from '../shared/balance'
 const lab = location.hash === '#developer-test' && parent !== window
 let labConfig: Partial<Record<'Health' | 'Ammunition' | 'Fuel', boolean>> = {}
@@ -56,6 +73,13 @@ let game: Game | undefined,
   prev = 0,
   won = '',
   stats = '',
+  settingsTab = 'graphics',
+  heroTab: 'default' | 'custom' = 'default',
+  tourStep = -1,
+  matchDamage = 0,
+  matchAirtime = 0,
+  matchStreak = 0,
+  matchBestStreak = 0,
   roomOptions = { max: 8, recover: true, fill: false, teams: false }
 const ui = $('ui')
 document.body.classList.toggle('touch', mobile)
@@ -127,7 +151,16 @@ function select(label: string, key: string, list: string[], v: number) {
       '</select>',
   )
 }
-const quality = ['Auto', 'Low', 'Medium', 'High']
+const quality = presetList
+prefs.quality = normalizePreset(prefs.quality)
+const tourStops = [
+  { sel: '.queue .primary', title: 'Play Match', text: 'Tap Play to jump into a quick match, private room or offline bot battle.' },
+  { sel: '[data-act="characters"]', title: 'Heroes & Creator', text: 'Switch between all four original Kerala heroes or open Create Your Hero.' },
+  { sel: '[data-act="arsenal"]', title: 'Arsenal', text: 'Inspect all eight weapons, damage stats, shields and jetpack pickups.' },
+  { sel: '[data-act="friends"]', title: 'Friends & Social', text: 'Add friends, invite them to your squad lobby and send private messages.' },
+  { sel: '[data-act="missions"]', title: 'Missions & Ranks', text: 'Track real daily missions, achievements and lifetime stats.' },
+  { sel: '[data-act="settings"]', title: 'Graphics & Controls', text: 'Tune Recommended adaptive graphics, audio output and customizable mobile controls.' },
+]
 const packs = ['Brass kettle', 'Coconut thrusters', 'Bus exhaust', 'Aero rockets']
 const outfits = [
   'Checked lungi and tea apron',
@@ -154,7 +187,7 @@ function icon(path: string) {
 }
 const crown = icon('M3 6l5 5 4-7 4 7 5-5-2 12H5z M6 21h12')
 const profile = () =>
-  chars(prefs.skin) +
+  chars(prefs.avatar < 0 ? prefs.skin : prefs.avatar) +
   '<div>' +
   esc(prefs.name) +
   '<small>LV ' +
@@ -164,26 +197,53 @@ const profile = () =>
   ' XP</small></div>'
 function home() {
   const i = prefs.skin
+  const gfxBanner =
+    !prefs.gfxNoticeShown &&
+    prefs.quality === 'High' &&
+    (view.deviceInfo.isApple || view.deviceInfo.isDesktop) &&
+    tourStep < 0
+      ? `<div class="lobby-tour gfx-onboard" role="status">
+          <small>ENHANCED GRAPHICS ACTIVE</small>
+          <p>Enjoy enhanced graphics! If you experience lag, heating or reduced performance, switch to Recommended in Settings &gt; Graphics for a smoother experience.</p>
+          <div class="row">
+            ${btn('gfxNoticeOk', 'Got It', true)}
+            ${btn('gfxNoticeOpen', 'Open Graphics Settings')}
+          </div>
+        </div>`
+      : ''
+  const tour =
+    tourStep >= 0 && tourStep < tourStops.length
+      ? `<div class="lobby-tour" role="dialog" aria-label="Lobby guide">
+          <small>LOBBY TOUR · ${tourStep + 1} / ${tourStops.length}</small>
+          <h3>${tourStops[tourStep].title}</h3>
+          <p>${tourStops[tourStep].text}</p>
+          <div class="row">
+            ${btn('tourSkip', 'Skip')}
+            ${tourStep > 0 ? btn('tourBack', 'Back') : ''}
+            ${btn('tourNext', tourStep === tourStops.length - 1 ? 'Done' : 'Next', true)}
+          </div>
+        </div>`
+      : ''
   return `<section class="home">
  <nav><img class="brand" src="/art/logo.webp" alt="Naadan Militia 3D">
- <div class="tabs">${btn('home', 'Play')}${btn('characters', 'Heroes')}${btn('arsenal', 'Arsenal')}${btn('map', 'Map')}${btn('profile', 'Player stats')}</div>
+ <div class="tabs">${btn('home', 'Play')}${btn('characters', 'Heroes')}${btn('arsenal', 'Arsenal')}${btn('friends', 'Friends')}${btn('missions', 'Missions')}${btn('top', 'Leaderboard')}</div>
  <div class="tools">${btn('profile', profile())}${btn('settings', icon('M2 6h5m5 0h10M2 12h12m5 0h3M2 18h5m5 0h10M7 4h5v4H7zM14 10h5v4h-5zM7 16h5v4H7z'), false, 'aria-label="Settings"')}${btn('fullscreen', icon('M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6'), false, 'aria-label="Fullscreen"')}</div></nav>
  <aside class="party glass"><h4>Party lobby <span>1 / 8</span></h4>
  <div class="member">${crown}${chars(i)}<div>${esc(prefs.name)}<small>Ready</small></div></div>
  ${btn('rooms', '＋ &nbsp; Invite friends')}
- ${btn('joinDialog', 'Join with code')}</aside>
+ <div class="party-mini">${btn('joinDialog', 'Join code')}${btn('map', 'Map')}${btn('fsGuide', 'Fullscreen')}</div></aside>
  <aside class="career glass"><h4>Player stats <span>LV ${level()}</span></h4>
  <div>${['Matches', 'Wins', 'Eliminations'].map((v, j) => '<div>' + [prefs.played, prefs.wins, prefs.kills][j] + '<small>' + v + '</small></div>').join('')}</div>
  <progress value="${prefs.xp % 500}" max="500"></progress><small>${500 - (prefs.xp % 500)} XP to next level</small></aside>
  <section class="queue glass">${btn('playMode', 'Play · ' + modes[mode], true)}
  <div>${btn('quick', 'Quick match')}${btn('rooms', 'Create room')}${btn('joinDialog', 'Join room')}${btn('offline', 'Offline battle')}</div>
- <small>Naadan Junction &nbsp; • &nbsp; ${mode === 1 ? 'Private room' : mode === 0 ? 'Public matchmaking' : 'Local match'} &nbsp; • &nbsp; V1.4</small></section>
+ <small>Naadan Junction &nbsp; • &nbsp; ${mode === 1 ? 'Private room' : mode === 0 ? 'Public matchmaking' : 'Local match'} &nbsp; • &nbsp; V1.6.1 PUBLIC BETA</small></section>
  <aside class="cards">
  <section class="glass"><h4>Current hero</h4><div class="chosen">${chars(i)}<div>${names[i]}<small>${roles[i]}</small><strong>${packs[i]}</strong></div></div>
- ${btn('creator', 'Create your hero', true)}</section>
+ ${btn('characters', 'Change hero', true)}</section>
  <section class="glass"><h4>Weapons</h4><div class="guns">${[0, 1].map((w) => btn('gear' + w, '<img alt="" src="' + view.thumbs[w] + '">' + guns[w].name)).join('')}</div>${btn('arsenal', 'Open arsenal', true)}</section>
  <section class="glass"><h4>Game mode</h4><div class="modes">${modes.map((v, j) => btn('pick' + j, '<img alt="" src="' + view.scenes[j] + '">' + v, mode === j, 'aria-pressed="' + (mode === j) + '"')).join('')}</div></section>
- </aside></section>`
+ </aside>${tour}${gfxBanner}</section>`
 }
 function arsenal() {
   const g = guns[weapon]
@@ -218,6 +278,24 @@ function lobbyUI() {
   const l = net.lobby
   if (!l || net.status !== 'Connected') return panel(net.status + '…', btn('exit', 'Cancel'))
   const host = l.host === net.room?.sessionId
+  const canSearch =
+    host &&
+    !l.restricted &&
+    l.members.length < l.max &&
+    l.members.length <= 4 &&
+    (!l.teams || l.members.length * 2 <= l.max) &&
+    l.members.every((p) => p.connected && (p.ready || p.id === l.host))
+  if (l.searching)
+    return panel(
+      l.teams ? 'Squad deathmatch' : 'Village brawl',
+      '<h3>' +
+        (l.countdown ? 'Starting in ' + l.countdown : 'Finding opponents…') +
+        '</h3><p>' +
+        l.members.map((p) => esc(p.name) + (p.challenger ? ' · Quick match' : ' · Squad')).join('<br>') +
+        '</p>' +
+        (host ? btn('cancelSearch', 'Cancel search', true) : btn('exit', 'Leave queue')),
+      true,
+    )
   return panel(
     l.private ? 'Room <em>' + l.code + '</em>' : 'Quick match',
     '<p>Connected · ' +
@@ -236,9 +314,14 @@ function lobbyUI() {
             esc(p.name) +
             '<br><small>' +
             names[p.skin] +
+            (p.level ? ' · LV ' + p.level : ' · Guest') +
             '</small></div><small style="margin-left:auto">' +
             (!p.connected ? 'Reconnecting' : p.id === l.host ? 'Host' : p.ready ? 'Ready' : 'Joined') +
-            '</small></div>',
+            '</small>' +
+            (l.private && host && p.id !== l.host && p.connected
+              ? btn('leader-' + p.id, 'Lead') + btn('kick-' + p.id, 'Kick')
+              : '') +
+            '</div>',
         )
         .join('') +
       '</div>' +
@@ -249,6 +332,7 @@ function lobbyUI() {
           (l.recover ? 'on' : 'off') +
           '</p><div class="row">' +
           btn('copy', 'Copy code') +
+          btn('shareWhatsApp', 'Share invite') +
           (host
             ? btn(
                 'start',
@@ -272,6 +356,7 @@ function lobbyUI() {
               btn('recover', l.recover ? 'Recovery on' : 'Recovery off')
             : '') +
           '</div><p>' +
+          (canSearch ? btn('search', 'Open room to quick match') + '<br>' : '') +
           (l.fill ? 'BOT slots to fill · ' + (l.max - l.members.length) : 'Waiting for players to ready up') +
           '</p>'
         : '<h3 style="margin-top:16px">' +
@@ -279,12 +364,22 @@ function lobbyUI() {
           '</h3>') +
       '<div class="row">' +
       btn('exit', 'Leave room') +
+      (l.private
+        ? btn('characters', 'Heroes') +
+          btn('squad', 'Squad chat') +
+          btn('friends', 'Friends') +
+          (host && document.body.dataset.account
+            ? btn('privacy', l.restricted ? 'Invite only' : 'Joinable')
+            : '')
+        : '') +
       '</div>',
+    true,
   )
 }
 function show(next: string) {
   if (screen === 'chat' && next !== 'chat') closeWheel()
   view.fitting.active = next === 'creator'
+  if (next === 'play' || next === 'home') closeCommunity()
   screen = next
   document.body.dataset.screen = next
   view.inspect(next === 'arsenal' ? weapon : -1)
@@ -306,7 +401,7 @@ function show(next: string) {
     case 'welcome':
       html = panel(
         'Welcome to Naadan Junction',
-        '<p>Learn the controls in five short steps.</p><div class="row">' +
+        '<p>Learn movement, aim, fire, reloading and flight in five steps. Land to refill fuel. After depletion release thrust through cooldown.</p><div class="row">' +
           btn('tutorial', 'Start tutorial', true) +
           btn('skipWelcome', 'Skip') +
           '</div>',
@@ -315,7 +410,7 @@ function show(next: string) {
     case 'practiceOffer':
       html = panel(
         'Ready for a practice match?',
-        '<p>75 seconds against two beginner bots. Practice won’t change your stats.</p><div class="row">' +
+        '<p>75 seconds against two beginner bots. Practice won’t change your stats. After practice, open Heroes to equip a character or Create your hero to save a look. In Friends search by name, add a friend and accept requests. Create a room, invite friends, open Squad chat and ready up. The host starts the match.</p><div class="row">' +
           btn('practice', 'Start practice', true) +
           btn('graduate', 'Skip') +
           '</div>',
@@ -410,43 +505,96 @@ function show(next: string) {
           '</div><div class="row tailor">' +
           btn('randomHero', 'Randomize') +
           btn('resetHero', 'Reset') +
-          btn('saveHero', 'Save', true) +
+          btn('storeHero', 'Save hero') +
+          btn('saveHero', 'Save & equip', true) +
+          btn('back', 'Cancel') +
           '</div>',
         true,
       )
       break
     }
+    case 'fsGuide':
+      html = fullscreenGuideHTML()
+      break
+    case 'missions': {
+      prefs.missions = ensureMissionState(prefs.missions)
+      const list = dailyMissions()
+      html = panel(
+        'Missions & Achievements',
+        `<h3>Daily Missions · ${prefs.missions.day}</h3><div class="mission-list">${list
+          .map((m) => {
+            const cur = Math.min(m.goal, prefs.missions!.progress[m.id] || 0)
+            const done = cur >= m.goal
+            const claimed = prefs.missions!.claimed.includes(m.id)
+            return `<article class="mission-card ${done ? 'ready' : ''}"><div><strong>${m.title}</strong><small>${m.desc}</small><progress value="${cur}" max="${m.goal}"></progress><small>${cur} / ${m.goal} · +${m.xp} XP</small></div>${
+              claimed
+                ? '<span class="badge-done">Claimed</span>'
+                : done
+                  ? btn('claim-' + m.id, 'Claim', true)
+                  : '<span class="badge-prog">' + Math.round((cur / m.goal) * 100) + '%</span>'
+            }</article>`
+          })
+          .join('')}</div><h3>Achievements</h3><div class="ach-grid">${achievements
+          .map((a) => {
+            const unlocked = a.check(prefs)
+            return `<div class="ach-card ${unlocked ? 'unlocked' : ''}"><b>${unlocked ? '✓' : '○'} ${a.title}</b><small>${a.desc}</small></div>`
+          })
+          .join('')}</div><div class="row">${btn('home', 'Done', true)}</div>`,
+      )
+      break
+    }
     case 'characters':
       html = panel(
-        'Heroes',
-        '<div class="roster stack">' +
-          names
-            .map((n, i) =>
-              btn(
-                'skin' + i,
-                chars(i) +
-                  '<div>' +
-                  n +
-                  '<br><small>' +
-                  roles[i] +
-                  '</small></div>' +
-                  (prefs.skin === i ? ' ✓' : ''),
-                prefs.skin === i,
-              ),
-            )
-            .join('') +
-          '</div><div class="row">' +
-          btn('creator', 'Create your hero') +
+        'Heroes Gallery',
+        `<div class="hero-tabs">${btn('heroTab-default', 'Default Heroes', heroTab === 'default')}${btn('heroTab-custom', 'Custom Heroes (' + prefs.heroes.length + ')', heroTab === 'custom')}</div>` +
+          (heroTab === 'default'
+            ? '<div class="roster stack">' +
+              names
+                .map((n, i) =>
+                  btn(
+                    'skin' + i,
+                    chars(i) +
+                      '<div>' +
+                      n +
+                      '<br><small>' +
+                      roles[i] +
+                      ' · ' +
+                      packs[i] +
+                      '</small></div>' +
+                      (prefs.skin === i && !prefs.style.length ? ' ✓ Equipped' : 'Equip'),
+                    prefs.skin === i && !prefs.style.length,
+                  ),
+                )
+                .join('') +
+              '</div>'
+            : prefs.heroes.length
+              ? '<div class="stack">' +
+                prefs.heroes
+                  .map(
+                    (h, i) =>
+                      '<div class="row custom">' +
+                      chars(h.skin) +
+                      btn('wear-' + i, esc(h.name) + ' · Equip') +
+                      btn('edit-' + i, 'Edit') +
+                      btn('delete-' + i, 'Delete') +
+                      '</div>',
+                  )
+                  .join('') +
+                '</div>'
+              : '<p>No custom heroes saved yet. Create one below using the original rigged outfits.</p>') +
+          '<button class="create-hero-card" data-act="creator"><strong>＋ CREATE YOUR HERO</strong><small>Customize face, hair, mundu, accessories &amp; jetpack</small></button>' +
+          '<div class="row">' +
           btn('home', 'Confirm', true) +
           '</div><p>' +
           outfits[prefs.skin] +
           ' · ' +
           packs[prefs.skin] +
-          '<br>Drag to inspect the jetpack.</p>',
+          '<br>Drag the 3D hero to inspect from every angle.</p>',
         true,
       )
       break
-    case 'profile':
+    case 'profile': {
+      const kd = prefs.deaths > 0 ? (prefs.kills / prefs.deaths).toFixed(2) : String(prefs.kills)
       html = panel(
         'Local profile',
         field('Nickname', '<input id="nickname" maxlength="18" value="' + esc(prefs.name) + '">') +
@@ -454,17 +602,25 @@ function show(next: string) {
           level() +
           ' · ' +
           prefs.xp +
-          ' XP</p>' +
-          ['Matches played', 'Wins', 'Eliminations', 'Deaths', 'Best eliminations in a match']
-            .map((a, i) =>
-              field(a, String([prefs.played, prefs.wins, prefs.kills, prefs.deaths, prefs.best][i])),
-            )
+          ' XP · Guest stats stay on this device. Sign in to sync permanent online stats &amp; rankings.</p>' +
+          [
+            ['Matches played', prefs.played],
+            ['Wins', prefs.wins],
+            ['Eliminations', prefs.kills],
+            ['Deaths', prefs.deaths],
+            ['K/D ratio', kd],
+            ['Best streak', prefs.bestStreak || 0],
+            ['Best eliminations in a match', prefs.best],
+          ]
+            .map(([a, val]) => field(String(a), String(val)))
             .join('') +
           '<div class="row">' +
           btn('save', 'Save profile', true) +
+          btn('account', 'Online account') +
           '</div>',
       )
       break
+    }
     case 'offline':
       html = panel(
         'Offline battle',
@@ -492,7 +648,7 @@ function show(next: string) {
                 ? 'Drag MOVE lightly to walk or farther to run. Push above the top rim for 0.3s to fly. Steer, then release to descend. '
                 : 'Move with the stick and hold Jet to fly. ') +
               'Swipe to look. Hold Fire and drag to track. Tap Aim for scope and ⇄ to switch shoulders. Tap Chat for Malayalam calls.'
-            : 'WASD moves, Shift sprints, C crouches, Space flies and J jumps. Aim with the mouse or arrows. F or left click fires. Z or right click aims. V swaps shoulders. Hold G and drag for free look. R reloads, 1 / 2 switch, E takes gear and X uses the knife. Q opens chat, arrows choose, Enter sends. Tab shows scores. Esc pauses.') +
+            : 'WASD moves, Shift sprints, C crouches, Space flies and B jumps. Move the pointer to look. F, J or click fires. K or right click aims. V swaps shoulders. Hold N and drag for free look. L reloads, 8 / 9 select, I swaps, U takes gear, H uses the knife and O guards with a shield. M opens chat, arrows choose, Enter sends. Tab shows scores. Esc pauses.') +
           '<br>Gentle tracking helps near visible enemies. You control firing. Release flight after depletion and start a new gesture after eight seconds.' +
           '</p><p>Collect supplies on the road. Land to recharge fuel. Stand on a green pad to launch.</p>' +
           btn('back', 'Got it', true),
@@ -541,80 +697,116 @@ function show(next: string) {
           table() +
           '<div class="row">' +
           btn('exit', 'Main menu') +
-          btn(game ? 'launch' : 'lobby', game ? 'Rematch' : 'Return to lobby', true) +
+          (!game ? btn('recent', 'Add players') : '') +
+          (net.lobby?.members.find((m) => m.id === id)?.challenger
+            ? ''
+            : btn(game ? 'launch' : 'lobby', game ? 'Rematch' : 'Return to lobby', true)) +
           '</div>',
       )
       break
     case 'chat':
       html = chatWheel(page)
       break
-    case 'settings':
+    case 'settings': {
+      const gt = view.graphicsTelemetry()
+      const tabs = [
+        ['graphics', 'Graphics'],
+        ['controls', 'Controls'],
+        ['audio', 'Audio'],
+        ['about', 'About'],
+      ]
+      const body =
+        settingsTab === 'graphics'
+          ? `<div class="gfx-status">Preset: <b>${prefs.quality}</b> (Active: <b>${gt.activePreset}</b>) · Recommended: <b>${gt.recommended}</b> · Workload: <b>${gt.workload}</b><br><small>${presetDescriptions[normalizePreset(prefs.quality)]} · ${gt.method} · ${gt.webgl2 ? 'WebGL2' : 'WebGL1'} · Scale ${gt.dpr}× · Measured Avg ${gt.avgFps} FPS (p95 ${gt.p95Ms} ms)</small></div>` +
+            select('Graphics preset', 'quality', quality, Math.max(0, quality.indexOf(normalizePreset(prefs.quality)))) +
+            setting('Battery saver mode', 'batterySaver') +
+            select('Frame-rate limit', 'frameMode', ['60 FPS', '30 FPS', '45 FPS', 'Recommended', '90 FPS / Max'], prefs.frameMode) +
+            setting('Render resolution', 'resolution', 0.5, 1.2) +
+            select('Texture quality', 'textureLevel', ['Low', 'Medium', 'High'], prefs.textureLevel) +
+            select('Shadow quality', 'shadowLevel', ['Off', 'Low', 'Medium', 'High'], prefs.shadowLevel) +
+            select('Effects quality', 'effectsLevel', ['Low', 'Medium', 'High'], prefs.effectsLevel) +
+            setting('Anti-aliasing (reload to apply)', 'aa') +
+            setting('Environmental animation', 'environment') +
+            select('Village mood', 'envMood', ['Sunny Kerala', 'Golden Evening', 'Monsoon Mist'], prefs.envMood) +
+            setting('Reduced motion', 'reducedMotion')
+          : settingsTab === 'controls'
+            ? (!s ? btn('tutorial', 'Replay tutorial') : '') +
+              select('Desktop mode', 'desktop', ['Mouse + keyboard', 'Trackpad + keyboard', 'Keyboard only'], prefs.desktop) +
+              btn('mapping', 'Keyboard controls') +
+              select('Mobile layout', 'touchMode', ['Simple · Two thumbs', 'Advanced · Three fingers', 'Custom · Four fingers'], prefs.touchMode) +
+              btn('layout', 'Customize HUD layout') +
+              setting('Left-handed layout', 'leftHand') +
+              setting('Floating joystick', 'floating') +
+              setting('Left-side fire button', 'leftFire') +
+              setting('Advanced combined flight', 'dualJet') +
+              setting('Stick sensitivity', 'stickGain', 0.4, 2) +
+              setting('Dead zone', 'deadzone', 0, 0.4) +
+              '<h3>Two-thumb options</h3>' +
+              setting('Auto-reload', 'autoLoad') +
+              setting('Auto-collect supplies', 'autoSupply') +
+              setting('Auto-take weapons', 'autoTake') +
+              '<h3>Aim & Camera</h3>' +
+              setting('Intelligent aim assist', 'assist') +
+              (mobile && 'DeviceOrientationEvent' in window ? setting('Gyroscope aiming', 'gyro') : '') +
+              setting('Focused sensitivity', 'focusGain', 0.25, 2) +
+              setting('Scope sensitivity', 'scopeGain', 0.2, 2) +
+              setting('Mouse horizontal', 'mouse', 0.2, 3) +
+              setting('Mouse vertical', 'vertical', 0.2, 3) +
+              setting('Keyboard look', 'keys', 0.2, 3) +
+              setting('Touch horizontal', 'touch', 0.2, 3) +
+              setting('Touch vertical', 'touchY', 0.2, 3) +
+              setting('Camera shake', 'shake') +
+              setting('Crosshair size', 'reticleSize', 0.55, 1.8) +
+              setting('Crosshair opacity', 'reticleOpacity', 0.25, 1) +
+              setting('Control inset', 'inset', 0, 1) +
+              setting('Control size', 'size', 0.8, 1.24) +
+              setting('Control opacity', 'opacity', 0.3, 1)
+            : settingsTab === 'audio'
+              ? select('Audio output', 'audioOutput', ['Stereo headphones', 'Mobile speaker', 'Bluetooth audio'], prefs.audioOutput) +
+                select('Dynamic range', 'audioRange', ['Studio', 'Balanced', 'Night'], prefs.audioRange) +
+                setting('Mute when minimized', 'muteHidden') +
+                '<h3>Volume Controls</h3>' +
+                Object.keys(volume)
+                  .map((k, i) =>
+                    setting(
+                      [
+                        'Master',
+                        'Main menu music',
+                        'Gameplay music',
+                        'Combat & weapons',
+                        'Village ambience',
+                        'Malayalam voices',
+                        'Interface',
+                        'Footsteps & jetpack',
+                      ][i],
+                      k as keyof typeof volume,
+                    ),
+                  )
+                  .join('')
+              : `<div class="about-box">
+                  <h3>Naadan Militia 3D · V1.6.1 Public Beta</h3>
+                  <p>Developer: <b>Kappa Interactive</b> · Web Public Beta (not yet on Google Play or App Store)</p>
+                  <p>Multiplayer status: <b>${net.status}</b> · Fixed 30 Hz authoritative simulation decoupled from rendering FPS. Graphics never affect combat damage, hitboxes, or fairness.</p>
+                  <p>Privacy: Guest progress and device graphics settings stay local. When accounts are enabled, Supabase stores only essential profile, friends, limited private messages (30-day retention), and recent match summaries (last 20).</p>
+                  <div class="row">${btn('fsGuide', 'Fullscreen & Install Guide')}${!s ? btn('startTour', 'Replay Lobby Tour') : ''}</div>
+                  <div class="row">${btn('reportBug', 'Report a Bug / Feedback')}${!s ? btn('tutorial', 'Replay Training Ground') : ''}</div>
+                </div>`
       html = panel(
         'Settings',
-        (!s ? btn('tutorial', 'Replay tutorial') : '') +
-          select(
-            'Desktop',
-            'desktop',
-            ['Mouse + keyboard', 'Trackpad + keyboard', 'Keyboard only'],
-            prefs.desktop,
-          ) +
-          btn('mapping', 'Keyboard controls') +
-          select(
-            'Mobile',
-            'touchMode',
-            ['Simple · Two thumbs', 'Advanced · Three fingers', 'Custom · Four fingers'],
-            prefs.touchMode,
-          ) +
-          btn('layout', 'Customize controls') +
-          setting('Left-handed layout', 'leftHand') +
-          setting('Floating joystick', 'floating') +
-          setting('Advanced combined flight', 'dualJet') +
-          setting('Stick sensitivity', 'stickGain', 0.4, 2) +
-          setting('Dead zone', 'deadzone', 0, 0.4) +
-          '<h3>Two-thumb options</h3>' +
-          setting('Auto-reload', 'autoLoad') +
-          setting('Auto-collect supplies', 'autoSupply') +
-          setting('Auto-take weapons', 'autoTake') +
-          '<h3>General</h3>' +
-          setting('Focused sensitivity', 'focusGain', 0.25, 2) +
-          select('Graphics', 'quality', quality.map((q) => qualityLabels[q] || q), quality.indexOf(prefs.quality)) +
-          select('Frame limit', 'frameMode', ['60 FPS', '30 FPS', '45 FPS'], prefs.frameMode) +
-          setting('Mouse horizontal', 'mouse', 0.2, 3) +
-          setting('Mouse vertical', 'vertical', 0.2, 3) +
-          setting('Crosshair size', 'reticleSize', 0.55, 1.8) +
-          setting('Crosshair opacity', 'reticleOpacity', 0.25, 1) +
-          setting('Control inset', 'inset', 0, 1) +
-          setting('Keyboard look', 'keys', 0.2, 3) +
-          setting('Touch horizontal', 'touch', 0.2, 3) +
-          setting('Touch vertical', 'touchY', 0.2, 3) +
-          setting('Camera shake', 'shake') +
-          setting('Control size', 'size', 0.8, 1.24) +
-          setting('Control opacity', 'opacity', 0.3, 1) +
-          '<h3 style="margin-top:18px">Sound</h3>' +
-          Object.keys(volume)
-            .map((k, i) =>
-              setting(
-                [
-                  'Master',
-                  'Menu music',
-                  'Gameplay music',
-                  'Combat',
-                  'Environment',
-                  'Malayalam voices',
-                  'Interface',
-                  'Footsteps',
-                ][i],
-                k as keyof typeof volume,
-              ),
-            )
-            .join('') +
+        `<div class="settings-tabs">${tabs.map(([id, label]) => btn('stab-' + id, label, settingsTab === id)).join('')}</div>` +
+          body +
           '<div class="row">' +
           btn('back', 'Done', true) +
           '</div>',
       )
       break
+    }
   }
   ui.innerHTML = html
+  document.querySelectorAll('.tour-spot').forEach((el) => el.classList.remove('tour-spot'))
+  if (next === 'home' && tourStep >= 0 && tourStep < tourStops.length) {
+    ui.querySelector(tourStops[tourStep].sel)?.classList.add('tour-spot')
+  }
   layouts.layout()
   if (prefs.desktop === 2 && !mobile && next !== 'chat')
     (ui.querySelector<HTMLElement>('.primary') ?? ui.querySelector<HTMLElement>('button'))?.focus()
@@ -652,10 +844,16 @@ ui.oninput = (e) => {
             ? input.checked
             : +input.value,
   })
-  if (k === 'quality') view.graphics()
+  if (
+    ['quality', 'batterySaver', 'resolution', 'shadows', 'shadowLevel', 'textures', 'textureLevel', 'effectsLevel', 'envMood'].includes(k)
+  )
+    view.graphics()
+  if (k === 'gyro' && prefs.gyro) controls.enableTilt()
+  if (['audioOutput', 'audioRange'].includes(k)) levels()
   apply()
 }
 function offline() {
+  if (!lab) void enterFullscreen()
   reset()
   id = 'me'
   game = new Game(view.phys, prefs.team, prefs.difficulty, prefs.recovery)
@@ -706,6 +904,10 @@ function reset() {
   chatAt = 0
   resetHud()
   lastHud = -Infinity
+  matchDamage = 0
+  matchAirtime = 0
+  matchStreak = 0
+  matchBestStreak = 0
   $('note').textContent = ''
 }
 function end() {
@@ -722,9 +924,20 @@ function end() {
   prefs.played++
   prefs.kills += p.kills
   prefs.deaths += p.deaths
+  prefs.totalDamage = Math.round((prefs.totalDamage || 0) + matchDamage)
+  prefs.totalAirtime = Math.round((prefs.totalAirtime || 0) + matchAirtime)
+  prefs.bestStreak = Math.max(prefs.bestStreak || 0, matchBestStreak)
+  prefs.missions = recordMatchMissions(ensureMissionState(prefs.missions), {
+    kills: p.kills,
+    won: won === 'Victory',
+    airtime: matchAirtime,
+    damage: matchDamage,
+    bestStreak: matchBestStreak,
+  })
   if (won === 'Victory') prefs.wins++
   save()
-  stats = '+' + xp + ' local XP · ' + p.kills + ' eliminations · ' + p.deaths + ' deaths'
+  chime(won === 'Victory' ? 'victory' : 'defeat')
+  stats = '+' + xp + ' local XP · ' + p.kills + ' eliminations · ' + p.deaths + ' deaths · ' + Math.round(matchDamage) + ' dmg'
   show('results')
   view.resetScene()
   music(false)
@@ -745,7 +958,7 @@ function online(kind: string, code = '') {
         queue = []
         if (s) return
       }
-      if (screen === 'lobby' || !s) show('lobby')
+      if (screen === 'lobby' || (!s && !['creator', 'characters'].includes(screen))) show('lobby')
     },
     state: (snap, events) => {
       id = net.room!.sessionId
@@ -781,17 +994,193 @@ function hear(sender: string, key: string) {
   if (!line || !p) return
   if (notify(line.subtitle, 'voice', p.name)) sound(key, undefined, 'voice', 1)
 }
+community((code) => online('join', code), note)
+addEventListener('gfxsuggest', () => {
+  if (document.getElementById('gfxSuggest') || !document.body.classList.contains('play')) return
+  const box = document.createElement('div')
+  box.id = 'gfxSuggest'
+  box.className = 'lobby-tour gfx-suggest'
+  box.innerHTML = `<small>PERFORMANCE TIP</small><p>Experiencing slow gameplay? Switch to Recommended graphics for smoother performance.</p><div class="row">${btn('switchRecommended', 'Switch to Recommended', true)}${btn('keepGraphics', 'Keep Current Settings')}</div>`
+  document.body.append(box)
+})
+let editing = -1,
+  oldSkin = 0
+function outfit() {
+  save()
+  if (net.lobby?.private) net.send('outfit', { skin: prefs.skin, style: prefs.style })
+}
 let draftName = ''
 function action(a: string) {
+  if (a === 'gfxNoticeOk') {
+    prefs.gfxNoticeShown = true
+    save()
+    return show('home')
+  }
+  if (a === 'gfxNoticeOpen') {
+    prefs.gfxNoticeShown = true
+    save()
+    settingsTab = 'graphics'
+    return show('settings')
+  }
+  if (a === 'switchRecommended') {
+    prefs.quality = 'Recommended'
+    prefs.batterySaver = false
+    view.graphics()
+    save()
+    document.getElementById('gfxSuggest')?.remove()
+    return note('Switched to Recommended graphics')
+  }
+  if (a === 'keepGraphics') {
+    document.getElementById('gfxSuggest')?.remove()
+    return
+  }
+  if (a === 'reportBug') {
+    const fb = import.meta.env.VITE_FEEDBACK_URL
+    if (fb) window.open(fb, '_blank', 'noopener')
+    else note('Public Beta feedback: share a screenshot & steps with Kappa Interactive')
+    return
+  }
+  if (a.startsWith('stab-')) {
+    settingsTab = a.slice(5)
+    return show('settings')
+  }
+  if (a.startsWith('heroTab-')) {
+    heroTab = a.slice(8) === 'custom' ? 'custom' : 'default'
+    return show('characters')
+  }
+  if (a.startsWith('preset-')) {
+    prefs.touchMode = Number(a.slice(7))
+    save()
+    return show('layout')
+  }
+  if (a === 'toggleLeftHand') {
+    prefs.leftHand = !prefs.leftHand
+    save()
+    return show('layout')
+  }
+  if (a.startsWith('claim-')) {
+    const mid = a.slice(6)
+    const ms = ensureMissionState(prefs.missions)
+    const def = dailyMissions().find((m) => m.id === mid)
+    if (def && !ms.claimed.includes(mid) && (ms.progress[mid] || 0) >= def.goal) {
+      ms.claimed.push(mid)
+      prefs.missions = ms
+      prefs.xp += def.xp
+      save()
+      chime('reward')
+      note('Mission claimed · +' + def.xp + ' XP')
+    }
+    return show('missions')
+  }
+  if (a === 'startTour') {
+    tourStep = 0
+    return show('home')
+  }
+  if (a === 'tourNext') {
+    tourStep++
+    if (tourStep >= tourStops.length) {
+      tourStep = -1
+      prefs.lobbyTourDone = true
+      save()
+    }
+    return show('home')
+  }
+  if (a === 'tourBack') {
+    tourStep = Math.max(0, tourStep - 1)
+    return show('home')
+  }
+  if (a === 'tourSkip') {
+    tourStep = -1
+    prefs.lobbyTourDone = true
+    save()
+    return show('home')
+  }
+  if (a === 'acceptFullscreen') {
+    if ((document.getElementById('fsRemember') as HTMLInputElement | null)?.checked) dismissGuide(true)
+    void enterFullscreen(true)
+    return show('home')
+  }
+  if (a === 'dismissGuide') {
+    if ((document.getElementById('fsRemember') as HTMLInputElement | null)?.checked) dismissGuide(true)
+    return show('home')
+  }
+  if (a === 'installPwa') {
+    void triggerInstallPrompt().then((ok) => {
+      if (ok) note('Naadan Militia 3D installed!')
+    })
+    return
+  }
+  if (a === 'shareWhatsApp' && net.lobby) {
+    const link = `${location.origin}/?join=${net.lobby.code}`
+    const msg = `Join my Naadan Militia 3D squad! Room code: ${net.lobby.code} · ${link}`
+    if (navigator.share) {
+      navigator.share({ title: 'Naadan Militia 3D', text: msg, url: link }).catch(() => {})
+    } else {
+      window.open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank', 'noopener')
+    }
+    return
+  }
+  if (a === 'profile' && document.body.dataset.account) a = 'account'
+  if (['account', 'friends', 'recent', 'top', 'squad'].includes(a)) return openSocial(a)
+  if (a === 'search') {
+    if (
+      confirm(
+        'Open this room code to public Quick Match players for one round? Squad text pauses during search.',
+      )
+    )
+      net.send('search')
+    return
+  }
+  if (a === 'cancelSearch') return net.send('cancelSearch')
+  if (a === 'privacy') return net.send(a)
+  if (a.startsWith('leader-') || a.startsWith('kick-'))
+    return net.send(a.split('-')[0], a.slice(a.indexOf('-') + 1))
+  if (screen === 'characters' && (a === 'home' || a === 'back') && net.lobby) return show('lobby')
+  if (a === 'back' && screen === 'creator') {
+    prefs.skin = oldSkin
+    return show('characters')
+  }
+  if (/^(wear|edit|delete)-/.test(a)) {
+    const n = Number(a.split('-')[1]),
+      h = prefs.heroes[n]
+    if (a.startsWith('delete')) {
+      if (confirm('Delete ' + h.name + '?')) {
+        prefs.heroes.splice(n, 1)
+        save()
+      }
+    } else if (a.startsWith('wear')) {
+      prefs.skin = h.skin
+      prefs.style = h.style
+      outfit()
+    } else {
+      editing = n
+      oldSkin = prefs.skin
+      prefs.skin = h.skin
+      draftName = h.name
+      Object.assign(view.fitting, { style: [...h.style], zoom: 1, anim: 'Idle' })
+      return show('creator')
+    }
+    return show('characters')
+  }
   if (a === 'creator') {
+    editing = -1
+    oldSkin = prefs.skin
     draftName = prefs.name
     Object.assign(view.fitting, { style: [...prefs.style], zoom: 1, anim: 'Idle' })
   }
-  if (a === 'saveHero') {
-    prefs.style = styleOf(view.fitting.style)
-    prefs.name = nickname(draftName)
-    save()
-    return show('home')
+  if (a === 'saveHero' || a === 'storeHero') {
+    const h = { style: styleOf(view.fitting.style), name: nickname(draftName), skin: prefs.skin }
+    if (editing < 0 && prefs.heroes.length >= 24) return note('24 slots full · edit or delete a hero first')
+    prefs.heroes[editing < 0 ? prefs.heroes.length : editing] = h
+    if (a === 'storeHero') {
+      prefs.skin = oldSkin
+      save()
+      return show('characters')
+    }
+    if (!document.body.dataset.account) prefs.name = h.name
+    prefs.style = h.style
+    outfit()
+    return show(net.lobby ? 'lobby' : 'home')
   }
   if (a === 'randomHero' || a === 'resetHero') {
     view.fitting.style = wardrobe.map((r) =>
@@ -823,10 +1212,9 @@ function action(a: string) {
     return show('mapping')
   }
   if (a === 'fullscreen') {
-    if (document.fullscreenElement) document.exitFullscreen()
-    else if (document.documentElement.requestFullscreen)
-      document.documentElement.requestFullscreen().catch(() => note('Fullscreen unavailable'))
-    else note('Use your browser fullscreen control')
+    void toggleFullscreen().then((active) => {
+      if (!active && !isFullscreen() && !isGuideDismissed()) show('fsGuide')
+    })
     return
   }
   if (a === 'releaseChat') return releaseChat()
@@ -926,7 +1314,7 @@ function action(a: string) {
   if (a.startsWith('skin') || a === 'prev' || a === 'next') {
     prefs.style = []
     prefs.skin = a.startsWith('skin') ? Number(a[4]) : (prefs.skin + (a === 'next' ? 1 : 3)) % 4
-    save()
+    outfit()
     return show(screen)
   }
   show(a)
@@ -963,30 +1351,21 @@ function flash(element: string, ms: number) {
   el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: ms })
   el.style.opacity = '0'
 }
-let reticleBloom = 0
-let lastBloomAt = 0
 function fx(e: FX) {
   view.effect(e)
   view.feedback(e, id)
-  if (e.kind === 'fire' && e.id === id) {
-    const wid = e.w ?? 0
-    reticleBloom = Math.min(18, reticleBloom + (wid === 2 ? 9 : wid === 4 ? 10 : wid === 3 ? 7 : 3.2))
-    lastBloomAt = performance.now()
-    $('reticle').animate(
-      [
-        { transform: 'translate(-50%, -50%) scale(calc(var(--rs, 1) * 1.07))' },
-        { transform: 'translate(-50%, -50%) scale(var(--rs, 1))' },
-      ],
-      { duration: 120, easing: 'ease-out' },
-    )
+  if (e.kind === 'fire' && e.id === id)
+    $('reticle').animate([{ scale: '1.42' }, { scale: '1' }], { duration: 165 })
+  if (e.kind === 'kill' && e.id === id) {
+    flash('confirmed', 240)
+    matchStreak++
+    if (matchStreak > matchBestStreak) matchBestStreak = matchStreak
   }
-  if (e.kind === 'kill' && e.id === id) flash('confirmed', 280)
   if (e.kind === 'hit') {
     if (e.id === id) {
-      const head = !!e.parts?.includes('head')
-      $('hit').classList.toggle('headshot', head)
-      flash('hit', head ? 240 : 175)
-      sound('hit', undefined, 'combat', 0.42, '', head ? 1.32 : 1)
+      matchDamage += e.amount || 0
+      flash('hit', 180)
+      sound('hit', undefined, 'combat', 0.42, '', e.parts?.includes('head') ? 1.32 : 1)
     }
     if (e.victim === id) {
       const from = s!.players.find((p) => p.id === e.id)
@@ -1019,29 +1398,35 @@ function hud(p: Player) {
   const [blue, red] = p.team
     ? s!.teams
     : [p.kills, Math.max(0, ...s!.players.filter((o) => o.id !== p.id).map((o) => o.kills))]
-  const score = '<b>' + blue + '</b>' + fmt(s!.left) + '<em>' + red + '</em>'
+  const place = ranked(s!).findIndex((x) => x.id === p.id) + 1
+  const score = !p.team
+    ? '<b>You ' +
+      blue +
+      '</b>' +
+      fmt(s!.left) +
+      '<em>Lead ' +
+      Math.max(blue, red) +
+      '</em><small>#' +
+      place +
+      ' / ' +
+      s!.players.length +
+      '</small>'
+    : '<b>' + blue + '</b>' + fmt(s!.left) + '<em>' + red + '</em>'
   if ($('time').dataset.score !== score) {
-    $('time').title = p.team ? 'Blue / Red' : 'Your eliminations / Best opponent'
+    $('time').title = p.team ? 'Blue / Red' : 'Your eliminations / Leader'
     $('time').innerHTML = score
     $('time').dataset.score = score
   }
-  // Dynamic SVG reticle gap: tight on ADS/crouch, expands when moving/sprinting/flying/firing
-  const nowMs = performance.now()
-  if (lastBloomAt) {
-    const dec = (nowMs - lastBloomAt) / 1000
-    reticleBloom = Math.max(0, reticleBloom - dec * 26)
-  }
-  lastBloomAt = nowMs
-  const speed = Math.hypot(p.v[0], p.v[2])
-  const baseGap = p.aim ? (w.id === 2 ? 2 : -2) : w.id === 2 ? 8 : w.id === 1 ? 3 : w.id === 4 ? 1 : 2
-  const moveSpread = p.aim ? Math.min(2.5, speed * 0.25) : Math.min(8, speed * 0.75) + (p.flying ? 4.5 : !p.ground ? 3.5 : 0) - (p.crouch ? 1.8 : 0)
-  const gap = Math.max(-3.5, Math.min(22, baseGap + moveSpread + reticleBloom))
-  $('reticle').style.setProperty('--gap', gap.toFixed(1) + 'px')
+  $('reticle').style.setProperty('--gap', (p.aim ? 3 : w.id === 2 ? 9 : w.id === 1 ? 6 : 5) + 'px')
   $('loadingAmmo').hidden = !p.reload
   if (p.reload)
     $('loadingAmmo').style.setProperty('--loaded', (1 - p.reload / guns[w.id].reload) * 360 + 'deg')
   meters(p, view.thumbs)
-  ranks.updateRanks(s!, p, lesson.stage >= 0)
+  ranks.updateRanks(s!, p, lesson.stage >= 0, {
+    damageDealt: matchDamage,
+    airtime: matchAirtime,
+    bestStreak: matchBestStreak,
+  })
   const status = p.cooldown
     ? 'Recharging · ' + Math.ceil(p.cooldown) + 's'
     : p.depleted
@@ -1057,7 +1442,6 @@ function hud(p: Player) {
             : 'Land to recharge'
   if ($('flight').textContent !== status) $('flight').textContent = status
   $('joystick').classList.toggle('flying', p.flying)
-  $('joystick').classList.toggle('cooldown', p.cooldown > 0 || p.depleted)
   $('joystick').style.setProperty('--tank', (100 * p.fuel) / rules.fuel + '%')
   if (screen === 'layout') return
   const near = pickups.find(
@@ -1079,6 +1463,7 @@ function hud(p: Player) {
         : ''
 }
 function onDeath() {
+  matchStreak = 0
   controls.clear()
   if (screen === 'scores' || screen === 'chat') show('play')
 }
@@ -1093,9 +1478,11 @@ function tick() {
   const input = live()
     ? controls.controls(++seq, p.slot)
     : { ...empty(), yaw: controls.yaw, pitch: controls.pitch, seq: ++seq }
+  if (live() && p.flying) matchAirtime += rules.dt
   if (live()) {
-    controls.assist.gain = lesson.stage >= 0 ? 1.15 : support.strength
-    controls.assist.update(p, s.players, view.phys, input)
+    controls.assist.gain = lesson.stage >= 0 ? 1.15 : support.strength * prefs.assistStrength
+    if (prefs.assist) controls.assist.update(p, s.players, view.phys, input)
+    else controls.assist.reset()
     controls.look(input.yaw, input.pitch)
   }
   if (live() && layouts.simple()) {
@@ -1154,12 +1541,6 @@ let lastHud = 0,
   lastRender = 0,
   lastDraw = 0
 function frame(ms: number) {
-  // Pause WebGL rendering completely while backgrounded to prevent device heating
-  if (document.hidden) {
-    prev = ms / 1000
-    requestAnimationFrame(frame)
-    return
-  }
   const t = ms / 1000,
     dt = Math.min(0.15, t - prev)
   prev = t
@@ -1168,10 +1549,21 @@ function frame(ms: number) {
     acc -= rules.dt
     tick()
   }
-  // Menus and overlays throttle down cleanly to save battery and prevent heating.
-  const idle = ['welcome', 'home', 'pause', 'settings', 'help', 'layout', 'mapping', 'results'].includes(screen)
-  const fpsLimit = idle ? (drag >= 0 ? 30 : 20) : targetFps()
-  const interval = 1000 / fpsLimit
+  if (document.hidden) {
+    requestAnimationFrame(frame)
+    return
+  }
+  const interval =
+    1000 /
+    (s && screen !== 'results'
+      ? view.frameLimit()
+      : screen === 'creator'
+        ? 30
+        : prefs.quality === 'Low'
+          ? 12
+          : mobile
+            ? 15
+            : 20)
   if (ms - lastRender < interval - 0.65) {
     requestAnimationFrame(frame)
     return
@@ -1199,7 +1591,11 @@ apply()
 view
   .init()
   .then(() => {
-    show(lab || prefs.onboarded ? 'home' : 'welcome')
+    const entry = document.body.dataset.entry
+    const joinCode = new URLSearchParams(location.search).get('join')?.trim().toUpperCase()
+    if (joinCode && /^[A-Z0-9]{6}$/.test(joinCode)) online('join', joinCode)
+    else if (entry === 'tutorial') action('tutorial')
+    else show(entry === 'offline' ? 'offline' : lab || prefs.onboarded ? 'home' : 'welcome')
     if (lab) {
       setInterval(() => {
         const a = audioInfo()
@@ -1266,7 +1662,7 @@ view
         .catch(console.warn)
   })
   .catch((e) => {
-    $('status').textContent = 'Load failed. Reload to retry.'
+    window.dispatchEvent(new Event('loaderror'))
     console.error(e)
   })
 if (location.hash === '#qa')
@@ -1277,7 +1673,8 @@ if (location.hash === '#qa')
       p: user(),
       s,
       fps: view.fps,
-      render: view.renderStats(),
+      graphics: view.graphicsTelemetry(),
+      workload: view.workload(),
       pose: view.pose(id),
       room: net.lobby,
       audio: audioInfo(),

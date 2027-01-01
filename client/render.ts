@@ -1,9 +1,9 @@
+import * as net from './network'
 import { regions } from '../shared/regions'
 import { dress } from './wardrobe'
 import { sprites, loadAtlas } from './atlas'
 import { trace } from '../shared/sim'
 import { sight, barrel, grip, scales } from '../shared/aim'
-import { buildEnvironment, enhanceActorMaterials, enhanceWeaponMaterials, type EnvHandle } from './env'
 import * as T from 'three'
 import { GLTF, GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
@@ -23,22 +23,11 @@ import {
 } from '../shared/config'
 import { State, FX, same } from '../shared/sim'
 import { Physics, physics } from '../shared/physics'
-import { prefs, mobile, targetFps, $ } from './settings'
+import { prefs, mobile, save, $ } from './settings'
 import { yaw, pitch, focus, orbit, orbitPitch } from './input'
 import { contact, spatial, sound, stopCue } from './audio'
 import { bendKnees, reach } from './rig'
-
-// Scratch objects to avoid per-frame GC allocations on mobile
-const _v1 = new T.Vector3()
-const _v2 = new T.Vector3()
-const _v3 = new T.Vector3()
-const _q1 = new T.Quaternion()
-const _q2 = new T.Quaternion()
-const _e1 = new T.Euler()
-const _m1 = new T.Matrix4()
-const _down = new T.Vector3(0, -1, 0)
-const _frustum = new T.Frustum()
-const _projScreen = new T.Matrix4()
+import { probeDevice, profiles, FrameGovernor, normalizePreset, type DeviceInfo, type PresetName } from './graphics'
 export const labLens = { free: false, hit: false, collision: false, pos: new T.Vector3() }
 let wire: T.LineSegments | undefined, balls: T.InstancedMesh | undefined
 function debugView(s: State) {
@@ -79,103 +68,182 @@ const scene = new T.Scene(),
 const renderer = new T.WebGLRenderer({
   canvas,
   alpha: true,
-  antialias: prefs.quality !== 'Low',
-  powerPreference: mobile ? 'default' : 'high-performance',
+  antialias: prefs.aa && prefs.quality !== 'Low' && prefs.quality !== 'Battery Saver',
+  powerPreference:
+    prefs.quality === 'Low' || prefs.quality === 'Battery Saver'
+      ? 'low-power'
+      : prefs.quality === 'High' || prefs.quality === 'Ultra'
+        ? 'high-performance'
+        : 'default',
 })
-renderer.toneMapping = T.ACESFilmicToneMapping
-renderer.toneMappingExposure = 1.06
-renderer.outputColorSpace = T.SRGBColorSpace
+export const deviceInfo: DeviceInfo = probeDevice(renderer.getContext())
+// On very first launch only, apply smart device default (High on capable Apple/Desktop, else Recommended).
+// Respects previously saved preferences (including migrated "Auto" -> "Recommended").
+if (!prefs.gfxFirstLaunchDone) {
+  let hasSavedQuality = false
+  try {
+    hasSavedQuality = !!JSON.parse(localStorage.getItem('junction.v1') || '{}').quality
+  } catch {}
+  if (!hasSavedQuality) {
+    prefs.quality = deviceInfo.firstLaunchPreset
+  }
+  prefs.gfxFirstLaunchDone = true
+  save()
+}
+let lastSuggest = 0
+const governor = new FrameGovernor()
+let contextLost = false
+canvas.addEventListener('webglcontextlost', (e) => {
+  e.preventDefault()
+  contextLost = true
+})
+canvas.addEventListener('webglcontextrestored', () => {
+  contextLost = false
+  graphics()
+  renderer.shadowMap.needsUpdate = true
+})
 const vec = (p: V) => new T.Vector3().fromArray(p),
   pos = (o: T.Object3D) => o.getWorldPosition(new T.Vector3())
 const loader = new GLTFLoader(),
   models: Record<string, GLTF> = {}
 export let phys: Physics,
   rotation = -0.32
-const sun = new T.DirectionalLight(0xffe7be, 2.35)
+let sun = new T.DirectionalLight(0xffefd3, 2.23)
 sun.position.set(-42, 76, 32)
 sun.castShadow = true
-// Tight shadow frustum + proper bias/normalBias eliminates mobile diagonal shadow acne
-Object.assign(sun.shadow.camera, { left: -66, right: 66, top: 66, bottom: -66, near: 6, far: 185 })
-sun.shadow.bias = -0.00045
-sun.shadow.normalBias = 0.14
-sun.shadow.radius = 2
+Object.assign(sun.shadow.camera, { left: -86, right: 86, top: 86, bottom: -86, near: 1, far: 205 })
+sun.shadow.bias = -0.00013
+sun.shadow.normalBias = 0.024
 sun.shadow.camera.updateProjectionMatrix()
-const hemi = new T.HemisphereLight(0xd9efff, 0xc8a47c, 1.48)
-const muzzleLight = new T.PointLight(0xffb852, 0, 8, 2)
-let muzzleFlash = 0
-scene.add(hemi, sun, muzzleLight)
-renderer.shadowMap.type = T.PCFShadowMap
+const hemi = new T.HemisphereLight(0xfffaff, 0xffe1cc, 1.72)
+scene.add(hemi, sun)
+renderer.shadowMap.type = T.PCFSoftShadowMap
 renderer.shadowMap.autoUpdate = false
 const sky = document.createElement('canvas')
 sky.width = 4
-sky.height = 256
-const bg = sky.getContext('2d')!,
-  gradient = bg.createLinearGradient(0, 0, 0, 256)
-gradient.addColorStop(0, '#2c7ec3')
-gradient.addColorStop(0.52, '#a7d6ea')
-gradient.addColorStop(0.68, '#f5e8cf')
-gradient.addColorStop(1, '#7ea074')
-bg.fillStyle = gradient
-bg.fillRect(0, 0, 4, 256)
+sky.height = 512
+const bg = sky.getContext('2d')!
 const tex = new T.CanvasTexture(sky)
 tex.colorSpace = T.SRGBColorSpace
+function paintMood() {
+  const g = bg.createLinearGradient(0, 0, 0, 512)
+  if (prefs.envMood === 1) {
+    // Golden Evening Kerala
+    g.addColorStop(0, '#3a4d7a')
+    g.addColorStop(0.5, '#f4a261')
+    g.addColorStop(1, '#6b5344')
+    sun.color.setHex(0xffc98f)
+    sun.intensity = 2.0
+    hemi.color.setHex(0xdcb4e8)
+    hemi.groundColor.setHex(0x6b4f3d)
+    hemi.intensity = 1.35
+    scene.fog = new T.FogExp2(0xd8a88d, 0.0082)
+  } else if (prefs.envMood === 2) {
+    // Monsoon Mist Kerala
+    g.addColorStop(0, '#4f6270')
+    g.addColorStop(0.55, '#8ea3ad')
+    g.addColorStop(1, '#4c6654')
+    sun.color.setHex(0xdde9f2)
+    sun.intensity = 1.35
+    hemi.color.setHex(0xcbdbe6)
+    hemi.groundColor.setHex(0x556b5e)
+    hemi.intensity = 1.55
+    scene.fog = new T.FogExp2(0x9cb1b8, 0.0125)
+  } else {
+    // Classic Sunny Kerala
+    g.addColorStop(0, '#5bb2e3')
+    g.addColorStop(0.54, '#fff1d5')
+    g.addColorStop(1, '#88ad7b')
+    sun.color.setHex(0xffefd3)
+    sun.intensity = 2.23
+    hemi.color.setHex(0xfffaff)
+    hemi.groundColor.setHex(0xffe1cc)
+    hemi.intensity = 1.72
+    scene.fog = new T.FogExp2(0xe1eee6, 0.0065)
+  }
+  bg.fillStyle = g
+  bg.fillRect(0, 0, 4, 512)
+  tex.needsUpdate = true
+}
+paintMood()
 scene.background = tex
-scene.fog = new T.FogExp2(0xd8e6de, 0.0046)
 let quality = 1,
-  autoTier = 1,
-  autoCooldown = 0,
   dpr = 1,
   frames = 0,
   mark = 0,
   water: T.Object3D | undefined,
-  palms: T.Object3D | undefined,
-  env: EnvHandle | undefined
+  palms: T.Object3D | undefined
 export let fps = 0
-export const renderStats = () => ({
-  drawCalls: renderer.info.render.calls,
-  triangles: renderer.info.render.triangles,
-  textures: renderer.info.memory.textures,
-  geometries: renderer.info.memory.geometries,
-  dpr: +dpr.toFixed(2),
-  quality,
-  targetFPS: targetFps(),
-})
-// The static shadow map must be baked while the arena is visible.
-let rebake = true
 function size() {
   renderer.setPixelRatio(dpr)
   renderer.setSize(innerWidth, innerHeight, false)
   cam.aspect = innerWidth / innerHeight
   cam.updateProjectionMatrix()
 }
-function applyTier() {
-  const maxDpr = mobile ? 1.35 : 1.7
-  dpr = Math.min(devicePixelRatio, [0.82, 1.12, 1.5][quality], maxDpr)
-  cam.far = [260, 320, 420][quality]
-  scene.fog = new T.FogExp2(0xd8e6de, quality === 0 ? 0.0054 : quality === 1 ? 0.0044 : 0.0038)
-  renderer.shadowMap.enabled = quality > 0
-  sun.shadow.map?.dispose()
-  sun.shadow.map = null
-  sun.shadow.mapSize.setScalar(quality === 2 ? 2048 : 1536)
-  rebake = true
-  renderer.shadowMap.needsUpdate = true
-  env?.setQuality(quality)
-  for (const a of actors.values()) a.setQuality(quality)
-  size()
+let activePreset: Exclude<PresetName, 'Recommended'> = 'Balanced'
+export function graphicsTelemetry() {
+  return {
+    recommended: deviceInfo.recommended,
+    firstLaunchPreset: deviceInfo.firstLaunchPreset,
+    activePreset,
+    quality,
+    dpr: Number(dpr.toFixed(2)),
+    avgFps: governor.avgFps,
+    p95Ms: Number(governor.p95Ms.toFixed(1)),
+    low1Fps: governor.low1Fps,
+    adaptiveStep: governor.adaptiveStep,
+    workload: profiles[activePreset].workload,
+    method: deviceInfo.method,
+    webgl2: deviceInfo.webgl2,
+    cores: deviceInfo.cores,
+    memoryGb: deviceInfo.memoryGb,
+  }
+}
+function resolvePreset(): Exclude<PresetName, 'Recommended'> {
+  if (prefs.batterySaver) return 'Battery Saver'
+  const norm = normalizePreset(prefs.quality)
+  if (norm === 'Recommended') return deviceInfo.recommended
+  if (norm in profiles) return norm as Exclude<PresetName, 'Recommended'>
+  return deviceInfo.recommended
+}
+export const frameLimit = () => {
+  const manual = [60, 30, 45, 0, 90][prefs.frameMode] ?? 0
+  if (manual > 0) return manual
+  const spec = profiles[activePreset]
+  if (governor.adaptiveStep >= 2) return 30
+  if (governor.adaptiveStep === 1) return Math.min(spec.targetFps, 45)
+  return spec.targetFps
 }
 export function graphics() {
-  quality =
-    prefs.quality === 'High'
-      ? 2
-      : prefs.quality === 'Low'
-        ? 0
-        : prefs.quality === 'Auto'
-          ? mobile
-            ? autoTier
-            : 2
-          : 1
-  autoCooldown = 0
-  applyTier()
+  governor.reset()
+  activePreset = resolvePreset()
+  const spec = profiles[activePreset]
+  quality = spec.id
+  const cap = mobile ? spec.dprCapMobile : spec.dprCapDesktop
+  dpr = Math.min(Math.max(0.55, devicePixelRatio || 1), cap) * clamp(prefs.resolution, 0.5, 1.2)
+  cam.far = spec.camFar
+  paintMood()
+  detailLevel()
+  const wantShadows = spec.shadows && prefs.shadows && prefs.shadowLevel > 0
+  renderer.shadowMap.enabled = wantShadows
+  const useMip = prefs.textures && prefs.textureLevel > 0
+  const aniso = useMip ? Math.min(spec.anisotropy, prefs.textureLevel === 2 ? spec.anisotropy : 2) : 1
+  models.map?.scene.traverse((o) => {
+    if (o instanceof T.Mesh && o.material.map) {
+      const map = o.material.map
+      map.anisotropy = aniso
+      map.generateMipmaps = useMip
+      map.minFilter = useMip ? T.LinearMipmapLinearFilter : T.LinearFilter
+      map.needsUpdate = true
+    }
+  })
+  sun.shadow.map?.dispose()
+  sun.shadow.map = null
+  const shSize =
+    prefs.shadowLevel === 3 ? 2048 : prefs.shadowLevel === 2 ? spec.shadowSize || 1024 : 512
+  sun.shadow.mapSize.setScalar(shSize)
+  renderer.shadowMap.needsUpdate = true
+  size()
 }
 addEventListener('resize', size)
 const minimap = document.createElement('canvas')
@@ -230,45 +298,126 @@ function map(s: State, me: Player) {
   c.fill()
   c.stroke()
 }
-const circle = new T.PlaneGeometry(1.15, 1.15),
-  shadow = new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, depthWrite: false })
+const circle = new T.CircleGeometry(1, 24),
+  shadow = new T.MeshBasicMaterial({ color: 0x1c1914, transparent: true, opacity: 0.28, depthWrite: false })
+const wind = { value: 0 }
+const steam = new T.InstancedMesh(
+  new T.SphereGeometry(1, 6, 4),
+  new T.MeshBasicMaterial({ transparent: true, color: 0xfff9ea, opacity: 0.12, depthWrite: false }),
+  12,
+)
+const puff = new T.Object3D()
+// The perimeter mesh is already batched. Share the original attributes and swap
+// just its index buffer on low graphics, keeping terrain and mountain silhouettes.
+let perimeter: T.Mesh | undefined, full: T.BufferGeometry | undefined, light: T.BufferGeometry | undefined
+function detailLevel() {
+  if (perimeter && full && light) perimeter.geometry = quality === 0 ? light : full
+}
+function effects(world: T.Object3D) {
+  const rim = world.getObjectByName('Beyond_Bounds')
+  if (rim instanceof T.Mesh && rim.geometry.index) {
+    const g: T.BufferGeometry = rim.geometry
+    const idx = g.index!
+    // Original map generator emits 11 ground quads, 180 trees of 62 triangles,
+    // then the mountain ring. Fall back to full detail if the topology changes.
+    const ground = 11 * 6,
+      tree = 62 * 3,
+      treesEnd = ground + 180 * tree
+    if (idx.count !== treesEnd + 76 * 10 * 9) return
+    const keep: number[] = []
+    for (let i = 0; i < idx.count; i++) {
+      if (i < ground || i >= treesEnd || Math.floor((i - ground) / tree) % 3 === 0) keep.push(idx.getX(i))
+    }
+    perimeter = rim
+    full = g
+    light = new T.BufferGeometry()
+    for (const [key, value] of Object.entries(g.attributes)) light.setAttribute(key, value)
+    light.setIndex(keep)
+    detailLevel()
+  }
+  world.add(steam)
+  steam.visible = false
+  world.traverse((o) => {
+    if (!(o instanceof T.Mesh) || !['Coconut_Grove', 'Courtyard_Houses', 'Garden_Beds'].includes(o.name))
+      return
+    const cloth = o.name === 'Courtyard_Houses'
+    const mat = (o.material = o.material.clone())
+    mat.customProgramCacheKey = () => (cloth ? 'laundry' : 'leaves')
+    mat.onBeforeCompile = (shader: T.WebGLProgramParametersWithUniforms) => {
+      shader.uniforms.wind = wind
+      shader.vertexShader =
+        'uniform float wind;\n' +
+        shader.vertexShader.replace(
+          '#include <begin_vertex>',
+          '#include <begin_vertex>\n' +
+            (cloth
+              ? `
+ if ((abs(position.x+13.)<2.42&&position.y>4.5&&position.y<5.59&&abs(position.z+22.)<.31) ||
+ (abs(position.x-26.)<2.42&&position.y>4.55&&position.y<5.64&&abs(position.z+23.4)<.31) ||
+ (abs(position.x-21.5)<2.42&&position.y>7.9&&position.y<9.0&&abs(position.z+46.2)<.31))
+ transformed.z+=.115*sin(wind*2.2)*cos(position.x);
+ `
+              : 'transformed.x+=.09*smoothstep(4.,10.,position.y)*sin(wind*1.7)*cos(position.z);'),
+        )
+      if (!cloth)
+        shader.fragmentShader = shader.fragmentShader.replace(
+          '#include <opaque_fragment>',
+          `
+ float visibility=smoothstep(.3,2.2,length(vViewPosition));
+ if(visibility<1. && fract(dot(floor(gl_FragCoord.xy),vec2(.754877,.56984)))>visibility)discard;
+ #include <opaque_fragment>`,
+        )
+    }
+  })
+}
+function weather(t: number, game: boolean) {
+  const enabled = game && quality > 0 && prefs.environment
+  wind.value = enabled ? t : 0
+  steam.visible = enabled && Math.hypot(cam.position.x + 8, cam.position.z - 3.54) < 22
+  if (!steam.visible) return
+  for (let i = 0; i < 12; i++) {
+    const f = (t * 0.64 + i / 12) % 1
+    puff.position.set(-9.14 + (i % 4) * 0.39 + 0.12 * f * Math.sin(t + i), 1.52 + 0.72 * f, 3.54)
+    puff.scale.set(0.06, 0.11, 0.06).multiplyScalar(Math.sin(f * Math.PI))
+    puff.updateMatrix()
+    steam.setMatrixAt(i, puff.matrix)
+  }
+  steam.instanceMatrix.needsUpdate = true
+}
 const items: T.Group[] = [],
   rings: T.Mesh[] = []
-const gear = (w: number) => {
-  const o = models[manifest.equipment[w]].scene.clone()
-  if (env) enhanceWeaponMaterials(o, env.envMap, quality)
-  return o
-}
+const gear = (w: number) => models[manifest.equipment[w]].scene.clone()
 export async function init() {
   graphics()
   await loadAtlas()
   let i = 0
+  const total = Object.keys(manifest.models).length
   await Promise.all(
     Object.entries(manifest.models).map(async ([key, url]) => {
       if (key === 'map_colliders')
         phys = await physics(new Uint8Array(await (await fetch(url)).arrayBuffer()))
       else models[key] = await loader.loadAsync(url)
-      $('loadbar').style.width = (++i / 18) * 100 + '%'
-      $('status').textContent = i + ' / 18    ' + key.replaceAll('_', ' ').toUpperCase()
+      $('loadbar').style.width = (++i / total) * 100 + '%'
+      $('status').textContent = i + ' / ' + total + '    ' + key.replaceAll('_', ' ').toUpperCase()
     }),
   )
   const world = models.map.scene
+  effects(world)
   scene.add(world)
   water = world.getObjectByName('Water')
   palms = world.getObjectByName('Coconut_Grove')
   world.traverse((o) => {
     if (o instanceof T.Mesh) {
-      if (o !== water) {
+      if (o !== water && o !== palms) {
         o.updateMatrix()
         o.matrixAutoUpdate = false
       }
-      o.receiveShadow = o !== water
-      o.castShadow = o !== water && o.name !== 'Beyond_Bounds' && o.name !== 'Village_Ground'
+      o.receiveShadow = true
+      o.castShadow = o !== water && o.name !== 'Beyond_Bounds'
+      if (o.material.map) o.material.map.anisotropy = quality === 2 ? 4 : 1
     }
   })
-  env = buildEnvironment(renderer, scene, world, water, palms, quality)
-  shadow.map = env.contactTex
-  shadow.needsUpdate = true
+  graphics()
   overhead()
   previews()
   const ringGeo = new T.RingGeometry(0.58, 0.66, 24)
@@ -283,7 +432,7 @@ export async function init() {
       new T.MeshBasicMaterial({
         color: w === 8 || w === 11 ? 0xbaff54 : w === 10 ? 0xffb83e : 0x70edff,
         transparent: true,
-        opacity: 0.72,
+        opacity: 0.85,
         side: T.DoubleSide,
       }),
     )
@@ -359,7 +508,8 @@ const pool = Array.from({ length: 100 }, () => {
 })
 let cursor = 0
 function spark(a: V, color: number, size = 0.08, to?: V) {
-  const f = pool[cursor++ % (quality ? 100 : 45)],
+  const limit = quality && prefs.particles && prefs.effectsLevel > 0 ? Math.min(pool.length, profiles[activePreset].maxParticles) : 24
+  const f = pool[cursor++ % limit],
     o = f.m
   f.life = to ? 0.082 : 0.24
   o.visible = true
@@ -370,7 +520,7 @@ function spark(a: V, color: number, size = 0.08, to?: V) {
   if (to) {
     o.lookAt(vec(to))
     o.position.lerp(vec(to), 0.5)
-    o.scale.set(0.009, 0.009, dist(a, to) * 0.5)
+    o.scale.set(0.014, 0.014, dist(a, to) * 0.5)
     f.v.setScalar(0)
   } else o.scale.setScalar(size)
   return f
@@ -379,6 +529,7 @@ export function effect(e: FX) {
   if (e.kind === 'heal') return
   const a = e.p
   if (e.kind === 'kill' && e.victim) {
+    if (prefs.particles) burst(up(a, 0.85), 8, 0.92, 0.27)
     stopCue('gun-' + e.victim)
     stopCue('reload-' + e.victim)
   }
@@ -390,16 +541,13 @@ export function effect(e: FX) {
   if (e.kind === 'fire' || e.kind === 'trail') {
     const start = actors.get(e.id)?.tip()
     const x = start && dist(start, a) < 0.6 ? start : a
-    if (e.to) spark(x, 0xffec99, 0.022, e.to)
-    if (e.kind === 'fire' && e.w !== 5) {
-      burst(x, 8, quality ? 0.56 : 0.42, 0.085)
-      if (quality > 0 && dist(x, cam.position.toArray()) < 18) {
-        muzzleLight.position.fromArray(x)
-        muzzleLight.intensity = 2.6
-        muzzleFlash = 0.055
-      }
+    if (e.to) {
+      const delta = sub(e.to, x)
+      spark(x, e.w === 7 ? 0x77fff9 : 0xffeb74, 0.02, add(x, unit(delta), Math.min(6, Math.hypot(...delta))))
     }
-    if (e.to && e.impact) burst(e.to, 13, 0.36, 0.13)
+    if (e.kind === 'fire' && e.w !== 5)
+      burst(x, 8, [0.49, 0.36, 0.73, 0.76, 0.63, 0, 0, 0.56][e.w ?? 0], 0.086)
+    if (e.to && e.impact) burst(e.to, 13, 0.32, 0.12)
     if (e.kind === 'fire') {
       stopCue('reload-' + e.id)
       sound('fire' + e.w, a, 'combat', 0.83, '', 1, 'gun-' + e.id)
@@ -426,10 +574,27 @@ class Actor {
   land = 0
   weights = new Map<string, number>()
   jets: T.Sprite[] = []
-  jetGlows: T.Sprite[] = []
   restore = new Map<T.Object3D, T.Quaternion>()
   equip = 0
   glow = 0
+  packMaterials: T.Material[] = []
+  fadePack(amount: number) {
+    if (amount === 1 && !this.packMaterials.length) return
+    if (!this.packMaterials.length)
+      this.root.getObjectByName('JetpackSocket')?.traverse((child) => {
+        if (child instanceof T.Mesh) {
+          const mat = (child.material = child.material.clone())
+          mat.transparent = true
+          this.cleanup.push(() => mat.dispose())
+          this.packMaterials.push(mat)
+        }
+      })
+    for (const m of this.packMaterials) {
+      m.opacity = amount
+      m.depthWrite = amount > 0.95
+    }
+  }
+  stale = 0
   cleanup: Array<() => void>
   constructor(
     public skin: number,
@@ -438,7 +603,6 @@ class Actor {
     const src = models[manifest.characters[skin]]
     this.root = clone(src.scene)
     this.cleanup = dress(this.root, skin, style, models)
-    if (env) enhanceActorMaterials(this.root, env.envMap, quality)
     this.scale = scales[skin]
     this.mixer = new T.AnimationMixer(this.root)
     for (let clip of src.animations) {
@@ -475,31 +639,15 @@ class Actor {
           blending: T.AdditiveBlending,
         }),
       )
-      flame.center.set(0.5, 0.84)
+      flame.center.set(0.5, 0.82)
       flame.visible = false
       nozzle.add(flame)
       this.jets.push(flame)
-      const aura = new T.Sprite(
-        new T.SpriteMaterial({
-          map: sprites[8],
-          color: skin === 1 ? 0x7be2ff : 0xffb347,
-          depthWrite: false,
-          blending: T.AdditiveBlending,
-          opacity: 0.55,
-        }),
-      )
-      aura.center.set(0.5, 0.65)
-      aura.visible = false
-      nozzle.add(aura)
-      this.jetGlows.push(aura)
     }
     scene.add(this.root, this.shade)
     this.shade.rotation.x = -Math.PI / 2
-    this.shade.scale.set(0.92, 0.72, 1)
+    this.shade.scale.set(0.48, 0.31, 1)
     $('labels').append(this.label)
-  }
-  setQuality(q: number) {
-    if (env) enhanceActorMaterials(this.root, env.envMap, q)
   }
   play(anim: string, dt: number, upper = '', speed = 0, reverse = false) {
     for (const [bone, q] of this.restore) bone.quaternion.copy(q)
@@ -565,14 +713,18 @@ class Actor {
     }
     const dest =
       hand && !l && w !== 5
-        ? _v1.fromArray(hand)
-        : this.root.localToWorld(_v1.set(l ? 0.19 : -0.155, l ? 1.1 : 1.17, l ? 0.49 : 0.245).multiplyScalar(this.scale))
+        ? vec(hand)
+        : root.localToWorld(vec(l ? [0.19, 1.1, 0.49] : [-0.155, 1.17, 0.245]).multiplyScalar(this.scale))
     reach(root, l ? 'L' : 'R', dest)
     const dir = root
-      .getWorldQuaternion(_q1)
-      .multiply(_q2.setFromEuler(_e1.set(-elevation + this.equip * 2, l ? 0.32 : w === 5 ? swing : az, 0, 'YXZ')))
-    this.weapon!.quaternion.copy(socket.getWorldQuaternion(_q2).invert().multiply(dir))
-    if (!l && w !== 5) reach(root, 'L', this.weapon!.getObjectByName('Support_L')!.getWorldPosition(_v2))
+      .getWorldQuaternion(new T.Quaternion())
+      .multiply(
+        new T.Quaternion().setFromEuler(
+          new T.Euler(-elevation + this.equip * 2, l ? 0.32 : w === 5 ? swing : az, 0, 'YXZ'),
+        ),
+      )
+    this.weapon!.quaternion.copy(socket.getWorldQuaternion(new T.Quaternion()).invert().multiply(dir))
+    if (!l && w !== 5) reach(root, 'L', pos(this.weapon!.getObjectByName('Support_L')!))
   }
   update(p: Player, dt: number, me: boolean, s: State) {
     this.root.position.fromArray(p.p)
@@ -631,56 +783,36 @@ class Actor {
     this.play(anim, dt, upper, run, along < 0 && !anim.startsWith('Strafe'))
     this.equip = Math.max(0, this.equip - dt)
     if (!p.reload && this.weights.has('upperReload')) stopCue('reload-' + p.id)
-    const camDist = me ? 0 : Math.hypot(p.p[0] - cam.position.x, p.p[1] - cam.position.y, p.p[2] - cam.position.z)
-    const inView = me || camDist < 12 || _frustum.containsPoint(_v3.set(p.p[0], p.p[1] + 1, p.p[2]))
-    if (!p.dead && (me || (inView && camDist < (quality === 0 ? 22 : 34)))) {
+    if (!p.dead) {
       if (p.duck > 0.001) bendKnees(this.root, 0.31 * this.scale * p.duck, this.restore)
       const w = p.blocking ? 6 : act === 'melee' ? 5 : p.slots[p.slot].id
       const { d, pivot } = sight(phys, p, y, tilt)
-      const near = me || camDist < 20
+      const near = me || dist(p.p, cam.position.toArray()) < 22
       const target = near
         ? trace(phys, s.players, p, p.bot ? up(p.p, 1.36) : pivot, d, guns[w].range + 2).end
         : add(pivot, d, 25)
       const b = barrel(p, w, target, y, tilt)
-      const recoil = act === 'Shoot' ? Math.max(0, p.actionTime - 0.11) * 0.31 : 0
-      this.root.getObjectByName('Chest')!.rotateX(-tilt * 0.34)
+      const recoil =
+        act === 'Shoot' ? Math.max(0, p.actionTime - 0.11) * [0.32, 0.22, 0.57, 0.55, 0.61, 0, 0, 0.28][w] : 0
+      const impact = !me && p.hurtTick > 0 ? Math.max(0, 1 - (s.tick - p.hurtTick) / 5) : 0
+      this.root.getObjectByName('Chest')!.rotateX(-tilt * 0.34 - 0.08 * impact)
       this.lower += ((p.reload ? 1 : 0) - this.lower) * (1 - Math.exp(-dt * 20))
       this.carry(w, b.el + recoil - this.lower * 0.52, 1.04 - p.actionTime * 5, y - b.az, b.hand)
-    } else if (!p.dead && !me) {
-      const w = p.blocking ? 6 : act === 'melee' ? 5 : p.slots[p.slot].id
-      if (w !== this.held) {
-        this.weapon?.removeFromParent()
-        this.held = w
-        this.weapon = gear(w)
-        this.root.getObjectByName('WeaponSocket_' + (w === 6 ? 'L' : 'R'))!.add(this.weapon)
-      }
     }
     if (this.weapon) this.weapon.visible = !p.dead
-    // Soft contact shadow tracks ground beneath player and softens smoothly with height
-    this.shade.position.set(p.p[0], p.p[1] + 0.032, p.p[2])
-    this.shade.visible = !p.dead && p.ground
-    if (this.shade.visible) {
-      const sScale = 1 - Math.min(0.28, p.duck * 0.1)
-      this.shade.scale.set(0.92 * sScale, 0.72 * sScale, 1)
-    }
+    this.shade.position.copy(this.root.position)
+    this.shade.position.y += 0.035
+    this.shade.visible = p.ground
     this.glow += ((p.flying ? 1 : 0) - this.glow) * (1 - Math.exp(-dt * 26))
-    for (let j = 0; j < this.jets.length; j++) {
-      const jet = this.jets[j]
-      const aura = this.jetGlows[j]
+    for (const jet of this.jets) {
       jet.visible = this.glow > 0.035
-      aura.visible = jet.visible && quality > 0
       if (!jet.visible) continue
-      const flicker = 0.038 * Math.sin(this.mixer.time * 52 + j * 1.4)
       jet.material.opacity = this.glow
-      jet.scale.set(0.24 + flicker * 0.4, 0.42 + flicker, 1)
-      _v2.copy(_down).transformDirection(jet.parent!.matrixWorld).transformDirection(cam.matrixWorldInverse)
-      const rot = Math.atan2(_v2.x, -_v2.y)
-      jet.material.rotation = rot
-      if (aura.visible) {
-        aura.material.opacity = this.glow * (0.42 + 0.12 * Math.sin(this.mixer.time * 38))
-        aura.scale.set(0.46 + flicker * 0.6, 0.56 + flicker * 1.4, 1)
-        aura.material.rotation = rot
-      }
+      jet.scale.set(0.24, 0.36 + 0.025 * Math.sin(this.mixer.time * 46), 1)
+      const down = new T.Vector3(0, -1, 0)
+        .transformDirection(jet.parent!.matrixWorld)
+        .transformDirection(cam.matrixWorldInverse)
+      jet.material.rotation = Math.atan2(down.x, -down.y)
     }
     if (p.ground && !p.dead && run > 0.24) {
       this.step += dt * run
@@ -703,7 +835,6 @@ class Actor {
   dispose() {
     this.cleanup.forEach((fn) => fn())
     this.jets.forEach((j) => j.material.dispose())
-    this.jetGlows.forEach((j) => j.material.dispose())
     this.root.traverse((o) => {
       if (o instanceof T.SkinnedMesh) o.skeleton.dispose()
     })
@@ -713,15 +844,69 @@ class Actor {
   }
 }
 export const fitting = { active: false, style: [] as number[], zoom: 1, anim: 'Idle' }
+const party = new Map<string, { actor: Actor; arrival: number; slot: number }>()
+function clearParty() {
+  for (const { actor } of party.values()) actor.dispose()
+  party.clear()
+}
+function group(dt: number) {
+  const roster = net.lobby!.members.filter((p) => p.connected)
+  const members = roster.slice(0, 4)
+  const me = roster.find((p) => p.id === net.room?.sessionId)
+  if (me && !members.includes(me)) members[3] = me
+  const spacing = Math.min(1.32, (innerWidth / innerHeight) * 0.74)
+  for (const [id, item] of party)
+    if (!members.some((p) => p.id === id)) {
+      item.arrival -= dt * 3
+      item.actor.root.scale.setScalar(Math.max(0, item.arrival))
+      item.actor.label.hidden = true
+      item.actor.shade.visible = false
+      if (item.arrival <= 0) {
+        item.actor.dispose()
+        party.delete(id)
+      }
+    }
+  members.forEach((p, i) => {
+    let item = party.get(p.id)
+    const x = (i - (members.length - 1) / 2) * spacing
+    if (!item || item.actor.skin !== p.skin || String(item.actor.style) !== String(p.style)) {
+      item?.actor.dispose()
+      item = { actor: new Actor(p.skin, p.style), arrival: p.id === net.room?.sessionId ? 1 : 0, slot: x }
+      party.set(p.id, item)
+    }
+    item.arrival = Math.min(1, item.arrival + dt * (quality ? 1.28 : 3))
+    item.slot += (x - item.slot) * (1 - Math.exp(-7 * dt))
+    const a = item.actor,
+      travel = 1 - item.arrival
+    a.root.scale.setScalar(Math.min(1, item.arrival * 4))
+    a.root.position.set(item.slot + travel * 0.85, 0, -travel * 1.75 - Math.abs(item.slot) * 0.17)
+    a.root.rotation.y = travel * -0.56 - item.slot * 0.1
+    a.play(travel > 0.09 ? 'Walk' : 'Idle', dt, '', 2)
+    a.carry(0, -0.32, 0, 1.05)
+    a.shade.visible = true
+    a.shade.position.copy(a.root.position)
+    a.shade.position.y = 0.01
+    a.label.className = 'partyTag'
+    a.label.hidden = false
+    const text = p.name + ' · ' + (p.id === net.lobby!.host ? 'Leader' : p.ready ? 'Ready' : 'Waiting')
+    if (a.label.textContent !== text) a.label.textContent = text
+    const v = a.root.position.clone()
+    v.y = 1.99 + (i % 2) * 0.2
+    v.project(cam)
+    a.label.style.left = (v.x + 1) * 50 + '%'
+    a.label.style.top = (1 - v.y) * 50 + '%'
+  })
+}
 let hero: Actor | undefined
 export function rotate(x: number) {
   rotation += x * 0.013
 }
 export function resetScene() {
   tags.clear()
-  $('labels')
-    .querySelectorAll('.damageNumber')
-    .forEach((n) => n.remove())
+  for (const d of dmgPool) {
+    clearTimeout(d.timer)
+    d.el.hidden = true
+  }
   hero?.dispose()
   hero = undefined
   for (let a of actors.values()) a.dispose()
@@ -752,12 +937,28 @@ export function inspect(w: number) {
 }
 function menu(dt: number, t: number) {
   models.map.scene.visible = false
-  if (env) {
-    env.sky.visible = false
-    env.mountains.visible = false
-    if (env.grass) env.grass.visible = false
-  }
   scene.background = null
+  const lobby = document.body.dataset.screen === 'lobby' && net.lobby?.members.length
+  if (!lobby && party.size) clearParty()
+  if (lobby) {
+    for (const o of [...items, ...rings]) o.visible = false
+    hero?.dispose()
+    hero = undefined
+    cam.fov = 34
+    cam.position.set(0, 1.72, 6.65)
+    cam.lookAt(0, 0.94, 0)
+    cam.setViewOffset(
+      innerWidth,
+      innerHeight,
+      -0.195 * innerWidth,
+      -0.078 * innerHeight,
+      innerWidth,
+      innerHeight,
+    )
+    cam.updateMatrixWorld()
+    group(dt)
+    return
+  }
   const outfit = fitting.active ? fitting.style : prefs.style
   if (!hero || hero.skin !== prefs.skin || hero.style !== outfit) {
     hero?.dispose()
@@ -780,14 +981,16 @@ function menu(dt: number, t: number) {
   cam.position.set(0, h + 0.64, gallery ? 5.84 : 6.28)
   cam.lookAt(0, h, 0)
   const detail = document.body.dataset.screen === 'characters' || fitting.active || gallery
+  const shift = mobile ? (detail ? -0.14 : 0) : detail ? -0.19 : 0
   cam.setViewOffset(
     innerWidth,
     innerHeight,
-    innerWidth * (detail ? -0.19 : 0),
-    innerHeight * (gallery ? 0 : detail ? 0.08 : 0.002),
+    innerWidth * shift,
+    innerHeight * (gallery ? 0 : detail ? 0.06 : 0.002),
     innerWidth,
     innerHeight,
   )
+
   for (const o of [...items, ...rings]) o.visible = false
 }
 let lastMap = 0,
@@ -796,20 +999,10 @@ let lastMap = 0,
 function arena(s: State, me: Player, dt: number, t: number) {
   hero?.dispose()
   hero = undefined
+  if (party.size) clearParty()
   models.map.scene.visible = true
-  if (env) {
-    env.sky.visible = true
-    env.mountains.visible = true
-    if (env.grass) env.grass.visible = quality > 0
-  }
-  if (rebake) {
-    renderer.shadowMap.needsUpdate = true
-    rebake = false
-  }
   scene.background = tex
   cam.clearViewOffset()
-  _projScreen.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)
-  _frustum.setFromProjectionMatrix(_projScreen)
   for (const [id, actor] of actors)
     if (!s.players.some((p) => p.id === id)) {
       actor.dispose()
@@ -822,46 +1015,57 @@ function arena(s: State, me: Player, dt: number, t: number) {
       a = new Actor(p.skin, p.style)
       actors.set(p.id, a)
     }
-    a.update(p, dt, p === me, s)
+    a.stale += dt
+    const skip = p !== me && dist(me.p, p.p) > (quality === 0 ? 20 : 40) && a.stale < 0.066 && a.anim
+    if (!skip) {
+      a.update(p, a.stale, p === me, s)
+      a.stale = 0
+    } else a.root.position.fromArray(p.p)
     if (p.flying) flyers.set('jet-' + p.id, p.p)
   }
   const viewYaw = yaw + orbit,
     viewPitch = clamp(pitch + orbitPitch, -1.38, 1.38)
   spatial(me.p, viewYaw, flyers, phys)
   const { eye, d, pivot } = sight(phys, me, viewYaw, viewPitch)
-  const gunId = me.slots[me.slot].id
   const aim =
       me.aim &&
       !me.dead &&
-      gunId !== 5 &&
-      gunId !== 6 &&
+      me.slots[me.slot].id !== 5 &&
+      me.slots[me.slot].id !== 6 &&
       !me.blocking &&
       !(me.action === 'melee' && me.actionTime > 0),
-    scoped = aim && gunId === 4,
+    scoped = aim && me.slots[me.slot].id === 4,
     back = d.map((x) => -x)
-  const zoom = 1 - Math.exp(-dt * 15)
-  // Pull ADS boom back smoothly so bulky jetpacks never block the target sightline
-  const desired = aim ? 2.65 : me.flying ? 3.55 : 3.28
-  const limit = phys.sweep(pivot, back, 3.55)
-  const targetBoom = Math.min(limit, desired)
-  // Instant snap-in on wall collision prevents clipping; smooth pull-out prevents jitter
-  boom = fresh || targetBoom < boom ? targetBoom : boom + (targetBoom - boom) * Math.min(1, dt * 11)
+  const zoom = 1 - Math.exp(-dt * 16)
+  const desired = aim ? 1.62 : me.flying ? 3.72 : me.sprint ? 3.42 : 3.12
+  const limit = phys.sweep(pivot, back, Math.max(desired, boom))
+  boom = Math.min(limit, fresh ? desired : boom + (desired - boom) * zoom)
   cam.position.fromArray(add(pivot, back, boom))
   cam.rotation.set(
     viewPitch,
     -viewYaw,
-    me.action === 'Shoot' ? Math.max(0, me.actionTime - 0.13) * prefs.shake * (me.flying ? 0.08 : 0.12) : 0,
+    !prefs.reducedMotion && me.action === 'Shoot'
+      ? Math.max(0, me.actionTime - 0.13) * prefs.shake * 0.13
+      : 0,
     'YXZ',
   )
   const self = actors.get(me.id)!
   if (labLens.free) cam.position.copy(labLens.pos)
-  self.root.visible = labLens.free || (boom > 0.85 && !scoped)
-  const fov = scoped ? 24 : aim ? 45 : me.flying ? 65 : 61
+  self.root.visible = labLens.free || (boom > 0.79 && !scoped)
+  self.fadePack(labLens.free ? 1 : clamp((boom - 0.75) / 0.75, 0, 1))
+  const fov = scoped
+    ? 25
+    : aim
+      ? [45, 48, 49, 43, 25, 61, 61, 46][me.slots[me.slot].id]
+      : me.flying
+        ? 69
+        : me.sprint
+          ? 66
+          : 61
   cam.fov += (fov - cam.fov) * (fresh ? 1 : zoom)
   focus(Math.tan((cam.fov * Math.PI) / 360) / Math.tan((61 * Math.PI) / 360))
   const mode = scoped ? 'scope' : aim ? 'focus' : 'normal'
   if ($('hud').dataset.aim !== mode) $('hud').dataset.aim = mode
-  if ($('hud').dataset.gun !== String(gunId)) $('hud').dataset.gun = String(gunId)
   fresh = false
   cam.updateProjectionMatrix()
   cam.updateMatrixWorld()
@@ -921,10 +1125,7 @@ function arena(s: State, me: Player, dt: number, t: number) {
   }
 }
 export function draw(dt: number, t: number, s?: State, me?: Player) {
-  if (muzzleFlash > 0) {
-    muzzleFlash -= dt
-    muzzleLight.intensity = Math.max(0, (muzzleFlash / 0.055) * 2.6)
-  }
+  if (contextLost) return
   for (const f of bursts)
     if (f.m.visible) {
       f.life -= dt
@@ -938,7 +1139,8 @@ export function draw(dt: number, t: number, s?: State, me?: Player) {
       f.m.position.addScaledVector(f.v, dt)
       if (f.life < 0) f.m.visible = false
     }
-  if (quality && water) water.position.y = 0.01 * Math.sin(t * 1.1)
+  if (quality && prefs.environment && !prefs.reducedMotion && water) water.position.y = 0.027 * Math.sin(t * 1.4)
+  weather(t, !!s)
   if (s && me && (wire || balls || labLens.hit || labLens.collision)) debugView(s)
   else {
     if (wire) wire.visible = false
@@ -946,40 +1148,35 @@ export function draw(dt: number, t: number, s?: State, me?: Player) {
   }
   if (s && me) arena(s, me, dt, t)
   else menu(dt, t)
-  env?.update(t, quality, cam.position)
   renderer.render(scene, cam)
+  if (s) governor.push(dt * 1000)
   frames++
-  if (t - mark >= 2.5) {
+  if (t - mark >= 2) {
     fps = Math.round(frames / (t - mark))
-    if (prefs.quality === 'Auto' && frames > 4) {
-      const target = targetFps()
-      const slow = fps < target * 0.72
-      const fast = fps > target * 0.94
-      autoCooldown = Math.max(0, autoCooldown - (t - mark))
-      // Gradual DPR adjustment first (smooth, no sudden hitching)
-      const capDpr = Math.min(devicePixelRatio, mobile ? 1.5 : 1.7)
-      let n = clamp(
-        dpr + (slow ? -0.1 : fast ? 0.05 : 0),
-        0.72,
-        capDpr,
-      )
-      if (Math.abs(n - dpr) >= 0.04) {
-        dpr = n
+    const norm = normalizePreset(prefs.quality)
+    if (s && norm === 'Recommended' && !prefs.batterySaver && frames > 4) {
+      const cap = mobile ? profiles[activePreset].dprCapMobile : profiles[activePreset].dprCapDesktop
+      const maxDpr = Math.min(devicePixelRatio || 1, cap) * clamp(prefs.resolution, 0.5, 1.2)
+      const res = governor.evaluate(performance.now(), frameLimit(), dpr, 0.55, maxDpr)
+      if (res.dropQuality) {
+        quality = 0
+        detailLevel()
+        renderer.shadowMap.enabled = false
+      } else if (res.restoreQuality && profiles[activePreset].shadows && prefs.shadows) {
+        quality = profiles[activePreset].id
+        detailLevel()
+        renderer.shadowMap.enabled = true
+      }
+      if (res.nextDpr !== dpr) {
+        dpr = res.nextDpr
         size()
       }
-      // Step quality tier only on sustained slow/fast frames with hysteresis cooldown
-      if (autoCooldown <= 0) {
-        if (slow && dpr <= 0.8 && autoTier > 0) {
-          autoTier--
-          quality = autoTier
-          autoCooldown = 6
-          applyTier()
-        } else if (fast && dpr >= capDpr - 0.05 && autoTier < (mobile ? 1 : 2)) {
-          autoTier++
-          quality = autoTier
-          autoCooldown = 10
-          applyTier()
-        }
+    } else if (s && (norm === 'High' || norm === 'Ultra') && !prefs.batterySaver && frames > 4) {
+      governor.compute()
+      const now = performance.now()
+      if (now - lastSuggest > 90000 && governor.p95Ms > (1000 / frameLimit()) * 1.45 && governor.avgFps < frameLimit() * 0.72) {
+        lastSuggest = now
+        dispatchEvent(new CustomEvent('gfxsuggest'))
       }
     }
     mark = t
@@ -987,6 +1184,15 @@ export function draw(dt: number, t: number, s?: State, me?: Player) {
   }
 }
 
+export function workload() {
+  const { render, memory } = renderer.info
+  return {
+    calls: render.calls,
+    triangles: render.triangles,
+    geometries: memory.geometries,
+    textures: memory.textures,
+  }
+}
 export function pose(id: string) {
   const a = actors.get(id)
   if (!a) return
@@ -1032,18 +1238,37 @@ export function checkpoint(at: V | null) {
 }
 const tags = new Map<string, { until: number; hp: number }>()
 let serial = 0
+const dmgPool: { el: HTMLDivElement; timer: number }[] = []
+let dmgCursor = 0
+function getDmgNode() {
+  if (dmgPool.length < 18) {
+    const el = document.createElement('div')
+    el.hidden = true
+    $('labels').append(el)
+    const entry = { el, timer: 0 }
+    dmgPool.push(entry)
+    return entry
+  }
+  return dmgPool[dmgCursor++ % dmgPool.length]
+}
 export function feedback(e: FX, local: string) {
   if (e.id !== local) return
   const heal = e.kind === 'heal'
   if (e.kind !== 'hit' && !heal) return
   if (!heal) tags.set(e.victim!, { until: performance.now() + 1900, hp: e.hp! })
   const head = e.parts?.includes('head')
-  const el = document.createElement('div')
+  const entry = getDmgNode()
+  const el = entry.el
+  clearTimeout(entry.timer)
   const point = vec(up(e.p, 0.3)).project(cam)
+  el.hidden = false
   el.className = 'damageNumber ' + (heal ? 'healing' : head ? 'critical' : '')
   el.textContent = (heal ? '+' : '') + e.amount + (head ? ' HEADSHOT' : '')
   el.style.left = heal ? '15vw' : clamp((1 + point.x) * 50 + 4 + (serial % 3) * 2, 4, 86) + 'vw'
   el.style.top = heal ? '17vh' : clamp((1 - point.y) * 50 + 4 * (serial++ % 3), 18, 87) + 'vh'
-  $('labels').append(el)
-  setTimeout(() => el.remove(), 850)
+  // Restart CSS animation cleanly without creating/destroying DOM nodes.
+  el.style.animation = 'none'
+  void el.offsetWidth
+  el.style.animation = ''
+  entry.timer = window.setTimeout(() => (el.hidden = true), 850)
 }
