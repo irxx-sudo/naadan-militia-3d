@@ -1,8 +1,11 @@
 const version='junction-161-APP_VERSION',urls=CACHE_LIST
 // Defer bulky background music loops so first-launch SW install stays light on mobile data.
 // They are still cached automatically the first time they are fetched.
-const heavy=/^\/audio\/(Main_menu_background_music|gameplay audio loop)\.mp3$/
-const precache=urls.filter(u=>!heavy.test(u))
+const heavy=/^\/audio\/(Main_menu_background_music|gameplay(?: |%20)audio(?: |%20)loop)\.mp3$/
+// Pages redirects /index.html to /. Navigations cannot use a redirected
+// cached Response, so fetch and store the canonical document directly.
+const canonical=path=>path==='/index.html'?'/':path
+const precache=urls.filter(u=>!heavy.test(u)).map(canonical)
 self.addEventListener('install',e=>e.waitUntil((async()=>{
  const cache=await caches.open(version)
  for(let i=0;i<precache.length;i+=6)await cache.addAll(precache.slice(i,i+6).map(url=>new Request(url,{cache:'default'})))
@@ -30,5 +33,5 @@ async function serve(request,path){
 self.addEventListener('fetch',e=>{
  const u=new URL(e.request.url)
  if(e.request.method!=='GET'||u.origin!==location.origin||u.pathname.startsWith('/matchmake')||u.pathname.startsWith('/developer')||u.pathname.startsWith('/api/')||u.pathname==='/health')return
- e.respondWith(serve(e.request,u.pathname==='/'?'/index.html':u.pathname))
+ e.respondWith(serve(e.request,canonical(u.pathname)))
 })

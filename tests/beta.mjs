@@ -44,6 +44,7 @@ try {
   await p.locator('button.primary[data-act=back]').click()
   await p.evaluate(async () => {
     await navigator.serviceWorker.ready
+    if (!navigator.serviceWorker.controller) await new Promise(resolve => navigator.serviceWorker.addEventListener('controllerchange', resolve, {once:true}))
   })
   const cache = await p.evaluate(async () => {
     const k = (await caches.keys()).find((k) => k.startsWith('junction-161-'))
@@ -51,6 +52,11 @@ try {
   })
   console.log('Offline cache entries', cache)
   assert(cache > 40)
+  const shell = await p.evaluate(async () => {
+    const response = await caches.match('/')
+    return [response?.status, response?.redirected, response?.headers.get('content-type')?.split(';')[0]]
+  })
+  assert.deepEqual(shell, [200, false, 'text/html'])
   await p.context().setOffline(true)
   await p.reload()
   await p.click('[data-go=offline]')
