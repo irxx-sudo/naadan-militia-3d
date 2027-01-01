@@ -1,8 +1,10 @@
-# Naadan Militia 3D · V1.6.1 · Public Beta Ready
+# Naadan Militia 3D · V1.6.1 · Guest staging
+
+[Play staging](https://naadan-militia-3d.pages.dev/) · [Verified results and outstanding tests](STAGING-VERIFICATION.md) · [Release gates](DEPLOYMENT.md)
 
 Kappa Interactive · [Changes](CHANGELOG-V161.md) · [Cloudflare Pages](CLOUDFLARE-DEPLOYMENT.md) · [Render Backend](RENDER-DEPLOYMENT.md) · [Supabase](SUPABASE-SETUP.md) · [Google OAuth](GOOGLE-OAUTH-SETUP.md) · [Quotas](HOSTING-AND-QUOTA-REPORT.md) · [DB Optimization](DATABASE-OPTIMIZATION-REPORT.md) · [Security](SECURITY-REPORT.md) · [Multiplayer](MULTIPLAYER-VERIFICATION.md) · [Graphics](GRAPHICS-VERIFICATION.md)
 
-A third-person arcade arena in Naadan Junction. The release includes the browser game, an authoritative Node and Colyseus server, and source code. Use Node.js 24 and npm. Run commands in this folder, next to package.json.
+A third-person arcade arena in Naadan Junction. The release includes the browser game, an authoritative Node and Colyseus server, and source code. Use Node.js 24.18.0 and npm. Run commands in this folder, next to package.json.
 
 ## Play the packaged build
 
@@ -63,7 +65,7 @@ The **Advanced** and **Custom** layouts put Fire on the left for three- and four
 
 The Arsenal displays all eight items. The Paddy-Field Sniper provides about 2.65× magnification. Aim without firing to use a collected shield. In team matches only teammates hear quick chat. More opens additional calls. Blue and red show team totals or your eliminations and the highest elimination count in free-for-all.
 
-Choose Auto, Low, Balanced or High graphics. Preset targets are 30 FPS on Low, 45 on Balanced and 60 on High. Limit the frame rate manually or use Auto for sustained frame-time adaptation. Reload after switching quality to apply antialiasing changes. The simulation runs at 30 fixed steps per second in all modes.
+Choose Recommended, Battery Saver, Low, Balanced, High or Ultra graphics. Preset targets are 30 FPS on Low, 45 on Balanced and 60 on High. Limit the frame rate manually or use Recommended for sustained frame-time adaptation. Reload after switching quality to apply antialiasing changes. The simulation runs at 30 fixed steps per second in all modes.
 
 ## Local developer console
 

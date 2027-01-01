@@ -1,3 +1,13 @@
+# V1.6.1 staging checkpoint
+
+- Backed up the supplied source and V1.4 history. Created staging/v1.6.1 and left the production branch and service intact.
+- Hardened deployment and persistence, corrected the HUD editor and verified both builds, 29 tests, the handset layouts and local database behavior.
+- Connected GitHub to Pages with staging as its sole deployment branch. Deployed a separate Render Free server and verified exact origin handling, WSS, private rooms and an eight-client test.
+- Reproduced the Pages offline navigation error and verified a canonical document cache fix against the real site. Chrome now reloads and starts an offline bot match.
+- Resume with live Supabase project inspection, authentication setup and physical-device verification. See [current results](STAGING-VERIFICATION.md) and [release gates](DEPLOYMENT.md). No public promotion approved.
+
+## Earlier milestones
+
 # Naadan Militia 3D V1
 - Audited the 18 GLBs, both original music files, 21 Malayalam recordings and three supplied branding images. Mapped 18 filename events, retaining three ambiguous recordings without assigning them. No audio transcription.
 - Integrated original meshes, collision geometry and navigation for the shared simulation.

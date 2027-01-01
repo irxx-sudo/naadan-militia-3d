@@ -1,18 +1,17 @@
-# Multiplayer Verification — V1.6.1
+# V1.6.1 networking
 
-## Architecture
-- **Frontend:** Static Cloudflare Pages (`VITE_SERVER_URL` → `wss://...`, `VITE_API_URL` → `https://...`).
-- **Backend:** Node.js 24 + Colyseus authoritative room server (`server/index.ts`).
-- **Tick Rate:** Fixed 30 Hz authoritative simulation, 15 Hz snapshots.
-- **Cross-Origin:** Explicit CORS + `OPTIONS` preflight + WebSocket `verifyClient` scoped to `ORIGINS`.
+[Play staging](https://naadan-militia-3d.pages.dev/) as a guest. Create a room and share the code with a second browser. [Check Render](https://naadan-militia-3d-v161-staging.onrender.com/health) if connection is slow.
 
-## Verified Locally
-- **Colyseus two-client authority test (`tests/authority.test.ts`):** passed — shared pickups, synced damage/score, rematch.
-- **Opt-in squad queue test (`tests/casual.test.ts`):** passed — host restrictions, cancellation, 2v2 teams, return to party.
-- **Server health endpoint (`/health`):** verified `ok: true`, `version: '1.6.1'`, `uptime`, `rooms`, `players`, `maintenance`, `db`.
-- **Backend-down / offline resilience:** entry screen, lobby, and Offline Bot Battle remain playable independently of backend availability; connection UI honestly reports `Starting multiplayer server` / `Server temporarily unavailable · Offline mode available`.
-- **Graceful shutdown:** `SIGTERM` / `SIGINT` invoke `server.gracefullyShutdown(false)`.
+## Live evidence
 
-## Still Pending on Staging
-- Cross-origin WSS test from `https://*.pages.dev` to `https://naadan-militia-3d.onrender.com` on real iPhone Safari & Android Chrome.
-- Real-world high-latency / packet-loss / Wi-Fi-to-4G handoff testing.
+- Singapore Render Free, single Node process. Direct Colyseus WSS clients exercised one private lobby, remote movement, ammo and thrust, invalid input, team chat cooldown, reconnect and host transfer, public matchmaking, 4v4 with eight clients and ninth-seat refusal. Health after cleanup showed zero rooms and players. This measured a single room, with automated clients.
+- In an isolated room setup took 1,296 ms. Eight application ping round trips were 221, 423, 398, 357, 349, 520, 391 and 462 ms. Median was 394.5 ms. This route performed poorly for a shooter. Recheck from Kerala on Wi-Fi and cellular before release. The Node client reported undefined socket errors around teardown. Normal disconnection versus transport failure remains unresolved.
+- Cloudflare → Render was tested separately. The guest home opened over HTTPS. Two independent Chrome processes at 1100 × 650 opened secure sockets, joined one private room, readied and started. The second saw the first move and fuel drop from 100 to 88.33. An earlier 700 × 400 run timed out finding the guest's room button. At 700 × 400 the retest waited for the visible home screen and passed, with remote fuel falling to 89.17.
+- After inactivity an actual staging health GET returned 502 in 1.25 s. The following allowed preflight timed out after 12 s. A later GET returned 200 in 0.35 s at 20 seconds uptime. Origin checks then returned 204 and 403 for allowed and unrelated origins. The deployed Pages origin was echoed exactly. Two startup messages and no explicit crash or memory exhaustion were seen in the sampled staging logs. This is consistent with a wake delay but insufficient to establish the cause of every gateway failure.
+- The older V1.4 health request initially timed out and later returned 200. A targeted historical log query failed. No definitive diagnosis of V1.4 gateway errors is possible from that sample.
+
+## Local and repeatable checks
+
+Two local browsers passed the same room flow on split origins. The backend accepted the configured origin, rejected another, and shut down on SIGTERM. With the backend stopped a fresh browser still reached the static game, then started bots offline from cache. Run `TEST_WAKE=1 node tests/two-clients.mjs` against a local combined game to simulate a first HTTP 502. The test observed two probes and one room creation. Use `URL` for the browser origin and `SERVER` for the Node client WSS endpoint. Use only staging for synthetic rooms. Do not run these as scheduled probes.
+
+No human match, carrier switch, sustained load, production account, browser-to-browser cross-platform squad or physical phone was tested. Review disconnect codes, latency, CPU, memory and egress before promotion.

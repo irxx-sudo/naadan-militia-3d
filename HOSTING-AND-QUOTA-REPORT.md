@@ -1,22 +1,17 @@
-# Hosting & Free-Tier Quota Report — V1.6.1
+# Free staging budget
 
-Verified against official provider limits as of early 2027. **No paid services are enabled.**
+Use provider dashboards for actual remaining allowances. Plan limits can change and these are not live billing balances. No purchase or paid service is authorized.
 
-## Architecture Summary
+## Measured and advertised limits
 
-| Layer | Provider | Free Tier Limits | Measured Project Usage |
-|---|---|---|---|
-| Static Frontend + Assets | **Cloudflare Pages** | Unlimited bandwidth & static requests, **25 MiB/file**, **20,000 files**, 500 builds/mo | `44 MB` total, `99` files, largest file **`11 MB`** (`gameplay audio loop.mp3`), `map.glb` = `9.8 MB` |
-| Real-Time Multiplayer | **Render (Singapore)** | 512 MB RAM, 0.1 CPU, 750 hrs/mo, 15 min idle sleep (~50–60s cold start), ephemeral disk | Server bundle only (`server-dist/index.mjs` + `291 KB` colliders); zero persistent files written |
-| Auth & Essential DB | **Supabase** | **500 MB DB**, 5 GB egress + 5 GB cached egress/mo, **50,000 MAUs**, pauses after 7 days low activity, max 2 active projects | Compact rows only (no GLBs, no match ticks, max 20 matches/player, 30-day DM retention) |
-| Local Device Data | Browser (`localStorage`, `IndexedDB`, Cache Storage) | Browser-managed | Graphics, HUD layouts, sensitivity, offline guest profile, cached static assets |
+- [Cloudflare Pages Free](https://developers.cloudflare.com/pages/platform/limits/) allows 500 builds a month, 20,000 files per site and 25 MiB per asset. The final local client is 44,737,944 bytes in 102 files including control files. Its largest asset is 11,505,155 bytes. The staging build embeds different URLs and can vary slightly. The worker lists 99 resources and initially caches 97. R2 is unnecessary for this build. A thousand uncached complete downloads at 44.74 MB would transfer about 44.7 GB before compression. Keep static assets off Render and Supabase.
+- [GitHub file limits](https://docs.github.com/en/repositories/working-with-files/managing-large-files/about-large-files-on-github) warn above 50 MiB and block above 100 MiB. No current tracked file reached 50 MiB. Keep release archives out of Git.
+- [Render Free](https://render.com/docs/free) provides 750 shared instance hours per workspace per month. Idle web services can sleep after 15 minutes with no inbound traffic and take around a minute to wake. Two continuously awake services would consume 1,440 hours in 30 days. Staging should run only for testing. Monitor both services and suspend staging if needed. Do not create synthetic keep-alives.
+- [Render compute](https://render.com/docs/compute-plans) lists 0.1 CPU and 512 MB RAM for Free. [Pricing](https://render.com/pricing) lists 5 GB included outbound on the current Hobby offering. Check the actual workspace for legacy limits and remaining bandwidth. [Outbound WebSocket traffic](https://render.com/docs/websocket) matters even with static assets elsewhere. The test exercised one eight-client match. CPU, RAM peaks, concurrent room capacity and actual egress have not been profiled on Render.
+- [Supabase Free](https://supabase.com/pricing) includes up to two active free projects, 500 MB database size per project, 50,000 monthly active users, 5 GB egress and 5 GB cached egress subject to organization limits. Inactive projects can pause after seven days. [Email sending](https://supabase.com/docs/guides/auth/auth-smtp) is restricted without a custom sender. No live account count, database size, email quota consumption or egress measurement is available. No Supabase Storage or Realtime is needed.
 
-## Estimated Growth & Retention Assumptions *(Estimates, not guarantees)*
+## Capacity scenarios, not measurements
 
-- **1,000 registered players:** ~2 MB for `players`, ~5–15 MB for 20-match summaries (`20,000` rows max), ~10–30 MB for 30-day active private messages → **~17–47 MB total** (< 10% of Supabase's 500 MB free DB!).
-- **10,000 registered players:** ~170–470 MB total depending on chat activity — approaching the 500 MB free DB limit; shorten DM retention to 14 days or upgrade to Supabase Pro ($25/mo) only when genuinely needed.
-- **Render Free bottleneck:** Real-time CPU/RAM (~1–3 active 8-player rooms comfortably on 0.1 CPU / 512 MB RAM). Upgrade to Render Starter ($7/mo) only once concurrent matches regularly hit cold starts or CPU limits.
-- **Frontend bandwidth:** Cloudflare Pages serves unlimited static egress for free, eliminating Render bandwidth pressure.
-
-## Cloudflare R2 Decision
-**Not needed in V1.6.1.** Every file is under Cloudflare Pages' 25 MiB limit (`11 MB` max). Only consider R2 if future maps/videos exceed 25 MiB per file.
+- At 15 snapshots/s, eight recipients, 300 seconds and an assumed 4 KiB per recipient per snapshot, one full match uses 147.46 MB outbound before protocol overhead. A hypothetical 5 GB budget covers about 33 such rounds before other traffic. Measure actual compressed bytes and include existing V1.4 traffic. Ten visible authenticated menus polling once per six seconds for an hour produce up to 6,000 inbox requests. At an assumed 4 KiB per response that is about 24.6 MB before other queries and auth overhead.
+- For 1,000 accounts assuming 2 KiB per player, 20 summaries per player at 256 bytes and two messages per player per day for 30 days at 512 bytes, base data is about 2.05 MB, 5.12 MB and 30.72 MB respectively. At 100 matches/day with 90 days of 96-byte guards, add 0.86 MB. These exclude indexes, Auth tables, reports, row overhead, vacuum space and unusually long messages. Measure actual relation sizes before extrapolating.
+- Watch workspace compute hours, transfer, log errors, p95 response time, memory and DB growth. Review at 70% of the verified allowance. Close extra tests and reduce nonessential polling first. If sustained demand warrants it, compare a small always-on Render instance, a verified-domain free SMTP provider and a database upgrade independently. No plan changes have been made. A static host alone cannot run persistent Colyseus rooms. No alternative has been demonstrated to improve South Asia latency and capacity at zero cost for this game, so Render was retained.

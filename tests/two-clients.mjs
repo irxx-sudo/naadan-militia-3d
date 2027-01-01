@@ -12,6 +12,7 @@ async function open(b) {
   )
   await p.goto(url + '/#qa')
   await p.waitForFunction(() => window.check?.().screen === 'home', null, { timeout: 60000 })
+  await p.waitForSelector('.home', { timeout: 60000 })
   return p
 }
 const click = (p, a) => p.locator('[data-act=' + a + ']:visible').first().click()
