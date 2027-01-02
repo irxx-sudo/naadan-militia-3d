@@ -38,6 +38,20 @@ test('PostgreSQL relationships, identity, private threads, invites, account save
     await assert.rejects(call(c, 'messages', a))
     await assert.rejects(call(a, 'send', b, { text: 'spam' }))
     assert.equal((await call(b, 'messages', a))[0].body, 'ഹലോ 🌴 <script>')
+    const beforePoll = await call(a, 'me')
+    const statements: string[] = []
+    const observed = {query: (sql: string, args?: any[]) => {
+      statements.push(sql)
+      return d.query(sql, args)
+    }}
+    await social(observed, a, {op:'inbox'})
+    const friend = (await social(observed, b, {op:'inbox'})).friends[0]
+    const thread = await social(observed, b, {op:'messages',id:a})
+    assert.equal(friend.status, 'Online')
+    assert.equal(friend.unread, 0)
+    assert.equal(friend.latest.getTime(), thread.at(-1).sent.getTime())
+    assert(statements.every(sql => /^select /i.test(sql)))
+    assert.deepEqual(await call(a,'me'), beforePoll)
     await call(b, 'mute', a)
     active.set(a, { room: 'ABC123', host: true, playing: false, open: false, connected: true })
     await call(a, 'invite', b)

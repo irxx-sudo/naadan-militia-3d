@@ -1,14 +1,16 @@
 import { createClient } from '@supabase/supabase-js'
 import { $, prefs, esc } from './settings'
-import { apiBase } from './network'
-import { idbSet } from './store'
+import { apiBase, ready } from './network'
+import { idbDelete } from './store'
 
 const client = createClient(
   import.meta.env.VITE_SUPABASE_URL,
   import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
-  { auth: { flowType: 'pkce' } },
+  { auth: { flowType: 'pkce', detectSessionInUrl: false } },
 )
 const auth = client.auth
+// Purge legacy profile metadata on shared devices, including after a previous logout.
+void idbDelete('account-summary')
 type Start = (target: string) => void
 let me: any,
   syncing = 0
@@ -48,7 +50,6 @@ function enter(p: any, start: Start) {
     const v = s.local?.[k]
     Object.assign(prefs, { [k]: Number.isFinite(v) && v >= 0 && v <= 1e9 ? v : 0 })
   }
-  void idbSet('account-summary', { id: p.id, name: p.name, skin: p.skin, avatar: p.avatar, xp: p.xp, wins: p.wins, kills: p.kills })
   document.body.dataset.account = p.id
   let last = JSON.stringify(snapshot())
   let revision = p.save_revision, conflict = false
@@ -69,6 +70,7 @@ function enter(p: any, start: Start) {
     })
     return pending
   }
+  addEventListener('online', flush)
   flushBeforeLogout = flush
   addEventListener('saveprofile', () => {
     clearTimeout(syncing)
@@ -106,6 +108,19 @@ function form(
   }
 }
 async function profile(g: HTMLElement, start: Start) {
+  // A sleeping free service may take longer to start than the account request timeout.
+  const controller = new AbortController()
+  await ready(controller.signal, () => {
+    if (!g.isConnected) return controller.abort()
+    const status = g.querySelector('output') || $('accountLink')
+    if (status && !status.querySelector('.wake')) {
+      const note = document.createElement('small')
+      note.className = 'wake'
+      note.textContent = ' Starting the account server… You can play as a guest while you wait.'
+      status.append(note)
+    }
+  })
+  if (!g.isConnected) return
   const p = await api('me')
   if (!g.isConnected) return
   if (p) return enter(p, start)
@@ -132,10 +147,28 @@ let restoring = false
 export async function restore(g: HTMLElement, start: Start) {
   if (restoring) return
   restoring = true
-  const recover = new URLSearchParams(location.search).has('recover')
+  const params = new URLSearchParams(location.search)
+  const code = params.get('code')
+  const failed = params.has('error') || /[#&]error=/.test(location.hash)
+  // Only accept a recovery session returned by a successful PKCE exchange.
+  // An expired link must never reset an unrelated session on a shared device.
+  let recovered: string | undefined
+  const { data: { subscription } } = auth.onAuthStateChange((event, session) => {
+    if (event === 'PASSWORD_RECOVERY') recovered = session?.user.id
+  })
+  const exchange = code && !failed ? await auth.exchangeCodeForSession(code) : null
+  subscription.unsubscribe()
+  const recovery = recovered && exchange?.data.user?.id === recovered
+  if (code || failed || params.has('recover')) {
+    history.replaceState(null, '', location.pathname)
+    if (failed || exchange?.error || (!recovery && params.has('recover'))) {
+      if (g.isConnected) $('accountLink')?.append('Sign-in link invalid or expired. Request another in this browser.')
+      return
+    }
+  }
   const { data } = await auth.getSession()
   if (!g.isConnected) return
-  if (data.session && recover) {
+  if (recovery && data.session?.user.id === recovered) {
     form(
       g,
       'Reset password',
@@ -154,19 +187,16 @@ export async function restore(g: HTMLElement, start: Start) {
     }
   } else if (location.hash === '#signin') login(g, start, () => location.replace('/'))
 }
-export function login(g: HTMLElement, start: Start, back: () => void) {
+export function login(g: HTMLElement, start: Start, back: () => void, creating = false) {
   const url = location.origin + '/'
   form(
     g,
-    'Player account',
-    `${import.meta.env.VITE_AUTH_MODE === 'team-email' || import.meta.env.VITE_AUTH_MODE === 'email' ? '' : '<button formnovalidate value="google" class="primary">Continue with Google</button>'}${import.meta.env.VITE_AUTH_MODE === 'team-email' ? '<small>Verification and reset emails are limited to team testers during staging.</small>' : ''}<input type="email" name="email" required placeholder="Email" autocomplete="email"><div class="pw-wrap"><input name="password" required type="password" minlength="10" placeholder="Password · 10+ characters" autocomplete="current-password"><button type="button" class="pw-eye" aria-label="Show password">Show</button></div><button value="email">Sign in</button><button value="create">Create account</button><button value="recover" formnovalidate>Forgot password?</button>`,
+    creating ? 'Create account' : 'Player account',
+    `${import.meta.env.VITE_AUTH_MODE === 'team-email' || import.meta.env.VITE_AUTH_MODE === 'email' ? '' : '<button formnovalidate value="google" class="primary">Continue with Google</button>'}${import.meta.env.VITE_AUTH_MODE === 'team-email' ? '<small>Verification and reset emails are limited to team testers during staging.</small>' : ''}<input type="email" name="email" required placeholder="Email" autocomplete="email"><div class="pw-wrap"><input name="password" required type="password" minlength="10" placeholder="Password · 10+ characters" autocomplete="${creating ? 'new-password' : 'current-password'}"><button type="button" class="pw-eye" aria-label="Show password">Show</button></div>${creating ? '<button value="create" class="primary">Create account</button>' : '<button value="email">Sign in</button><button value="create">Create account</button>'}<button value="recover" formnovalidate>Forgot password?</button>`,
     async (f, mode) => {
       const email = String(f.get('email')).trim(),
         password = String(f.get('password'))
-      if (mode === 'google') {
-        const { error } = await auth.signInWithOAuth({ provider: 'google', options: { redirectTo: url } })
-        if (error) throw error
-      } else if (mode === 'recover') {
+      if (mode === 'recover') {
         if (!email) throw Error('Enter your email')
         const { error } = await auth.resetPasswordForEmail(email, { redirectTo: url + '?recover=1' })
         if (error) throw error
@@ -181,6 +211,16 @@ export function login(g: HTMLElement, start: Start, back: () => void) {
     },
     back,
   )
+  // Keep Enter on the password field tied to the email action, even with Google enabled.
+  const google = g.querySelector<HTMLButtonElement>('button[value=google]')
+  if (google) {
+    google.type = 'button'
+    google.onclick = () => {
+      void auth.signInWithOAuth({ provider: 'google', options: { redirectTo: url } }).then(({ error }) => {
+        if (error) g.querySelector('output')!.textContent = error.message
+      }).catch(() => { g.querySelector('output')!.textContent = 'Google sign-in unavailable.' })
+    }
+  }
   const eye = g.querySelector<HTMLButtonElement>('.pw-eye')
   const pw = g.querySelector<HTMLInputElement>('input[name="password"]')
   if (eye && pw) {

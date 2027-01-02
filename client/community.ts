@@ -97,9 +97,13 @@ async function refresh() {
       .forEach((el) => el.setAttribute('data-count', count ? String(count) : ''))
     if (modal.open && topic === 'messages') {
       const id = peer
-      const latest = await call('messages', { id })
-      if (peer === id && topic === 'messages') {
-        if (latest.at(-1)?.id !== messages.at(-1)?.id) messages = latest
+      const f = friend(id)
+      if (!f?.accepted) {
+        messages = []
+        if ($('socialError')) $('socialError').textContent = 'Conversation unavailable'
+      } else if ((f.latest ?? null) !== (messages.at(-1)?.sent ?? null)) {
+        const latest = await call('messages', { id })
+        if (peer === id && topic === 'messages') messages = latest
       }
     }
     paint()
@@ -111,9 +115,16 @@ export function community(join: (code: string) => void, note: (s: string) => voi
   enter = join
   notify = note
   if (uid()) {
-    const tick = () => refresh().catch(() => {})
+    let timer = 0
+    const tick = () => {
+      window.clearTimeout(timer)
+      if (document.hidden) return
+      void refresh().catch(() => {})
+      timer = window.setTimeout(tick, modal.open ? 6000 : 15000)
+    }
     tick()
-    setInterval(tick, 6000)
+    document.addEventListener('visibilitychange', tick)
+    addEventListener('online', tick)
     addEventListener('saveconflict', () => note('A newer cloud save exists. Saving paused. Reload to use the newer save.'))
     addEventListener('syncerror', () => note('Account sync interrupted. Check your connection.'))
   }
@@ -167,7 +178,11 @@ async function run(tab: string, id = '') {
     tab = 'squad'
   }
   if (tab === 'older') {
-    messages = [...(await call('messages', { id: peer, before: messages[0].id })), ...messages]
+    const thread = peer, before = messages[0]?.id
+    if (!before) return
+    const earlier = await call('messages', { id: thread, before })
+    if (topic !== 'messages' || peer !== thread || messages[0]?.id !== before) return
+    messages = [...earlier, ...messages]
     chat()
     return
   }

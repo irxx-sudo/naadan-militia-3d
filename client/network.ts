@@ -41,7 +41,7 @@ export const apiBase = (
 // A cached PWA can start while the free service is asleep. Retry only the
 // idempotent health probe. Replaying a room creation could leave ghost rooms.
 let wake: AbortController | undefined
-async function ready(signal: AbortSignal, waiting: () => void) {
+export async function ready(signal: AbortSignal, waiting: () => void) {
   const health = new URL('/health', apiBase + '/')
   const until = Date.now() + 90000
   while (!signal.aborted && navigator.onLine && Date.now() < until) {

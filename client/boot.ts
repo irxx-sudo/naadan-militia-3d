@@ -67,7 +67,7 @@ function splash() {
     </p>
   </section>`
 
-  if (hasSupabase && (location.search || location.hash === '#signin' || hasAccount())) {
+  if (hasSupabase && (location.search || location.hash === '#signin' || /[#&]error=/.test(location.hash) || hasAccount())) {
     import('./account')
       .then((m) => m.restore(gate, start))
       .catch(() => {})
@@ -143,7 +143,7 @@ gate.onclick = async (e) => {
     }
     try {
       const account = await import('./account')
-      account.login(gate, start, splash)
+      account.login(gate, start, splash, b.dataset.login === 'create')
       if (b.dataset.login === 'google') gate.querySelector<HTMLButtonElement>('button[value="google"]')?.click()
     } catch {
       $('accountLink').append('Sign-in unavailable. Check your connection.')

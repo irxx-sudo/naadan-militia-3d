@@ -51,6 +51,8 @@ function snapshot(b: any) {
     JSON.stringify({ heroes, style: styleOf(s.style), local, missions }),
   ]
 }
+// Presence belongs to the single live room process. Never write heartbeats to Postgres.
+const onlineUntil = new Map<string, number>()
 const counts = new Map<string, number>()
 const cooldown = new Map<string, number>()
 function throttle(key: string, ms: number) {
@@ -60,6 +62,7 @@ function throttle(key: string, ms: number) {
 }
 setInterval(() => {
   counts.clear()
+  for (const [id, until] of onlineUntil) if (until <= Date.now()) onlineUntil.delete(id)
   for (const [k, v] of cooldown) if (v < Date.now()) cooldown.delete(k)
   for (const [k, v] of tickets) if (v.until < Date.now()) tickets.delete(k)
 }, 60000).unref()
@@ -71,6 +74,7 @@ const visible = 'p.id,p.name,p.avatar,p.skin,p.kills,p.matches,p.wins,p.xp'
 const pair = '((src=$1 and dst=$2) or (src=$2 and dst=$1))'
 function presence(p: any) {
   const a = active.get(p.id)
+  p.online = (onlineUntil.get(p.id) || 0) > Date.now()
   p.status = a?.connected ? (a.playing ? 'In match' : 'In lobby') : p.online ? 'Online' : 'Offline'
   if (a?.connected && a.open && p.accepted) p.room = a.room
   return p
@@ -109,7 +113,7 @@ export async function social(d: Db, u: string, b: any) {
     const p = await one('select id,name,1+xp/500 as level from junction.players where id=$1', u)
     if (!p) bad()
     const ticket = randomUUID()
-    const invite = await one(
+    const invite = b.room && await one(
       'delete from junction.invites where dst=$1 and room=$2 and expires>now() returning room',
       u,
       b.room || '',
@@ -118,9 +122,9 @@ export async function social(d: Db, u: string, b: any) {
     return { ticket }
   }
   if (op === 'inbox') {
-    await q("update junction.players set seen=now() where id=$1 and seen<now()-interval '10 seconds'", u)
+    onlineUntil.set(u, Date.now() + 40000)
     const friends = await q(
-      `select ${visible},l.accepted,l.src=$1 as outgoing,p.seen>now()-interval '35 seconds' as online,
+      `select ${visible},l.accepted,l.src=$1 as outgoing,
     f.muted, (select count(*)::int from junction.messages where src=p.id and dst=$1 and unread and not coalesce(f.muted,false)) as unread,
     (select max(sent) from junction.messages where src=p.id and dst=$1 or src=$1 and dst=p.id) as latest,
     (select room from junction.invites where dst=$1 and src=p.id and expires>now()) as invite
@@ -225,7 +229,7 @@ export async function social(d: Db, u: string, b: any) {
       v,
       b.before || '9223372036854775807',
     )
-    if (!b.before && messages.length)
+    if (!b.before && messages.length && (messages.length === 25 || messages.some(m => m.dst === u && m.unread)))
       await q(
         'update junction.messages set unread=false where dst=$1 and src=$2 and unread and id<=$3',
         u,
@@ -346,6 +350,7 @@ export function mountSocial(app: express.Express) {
         if (error) bad()
         await pool.query('delete from junction.players where id=$1', [uid])
         topCache.clear()
+        onlineUntil.delete(uid)
         res.json(true)
         return
       }
