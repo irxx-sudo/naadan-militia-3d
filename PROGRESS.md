@@ -4,7 +4,16 @@
 - Hardened deployment and persistence, corrected the HUD editor and verified both builds, 29 tests, the handset layouts and local database behavior.
 - Connected GitHub to Pages with staging as its sole deployment branch. Deployed a separate Render Free server and verified exact origin handling, WSS, private rooms and an eight-client test.
 - Reproduced the Pages offline navigation error and verified a canonical document cache fix against the real site. Chrome now reloads and starts an offline bot match.
-- Resume with live Supabase project inspection, authentication setup and physical-device verification. See [current results](STAGING-VERIFICATION.md) and [release gates](DEPLOYMENT.md). No public promotion approved.
+- Connected staging Supabase and verified eight protected tables and restricted role access. Hosted signup-link verification, recovery, password login and refresh passed using temporary identities. Mailbox delivery remains open.
+- Three authenticated WSS clients tested a private invitation, squad queue, disconnect, reconnect and a full match. Confirmed history, server-awarded XP, rankings and blocking. Removed the disposable identities.
+- Render runs b3e80e6. Pages advanced to 09bc70c for client-only changes. The build, 29 automated tests and two local browser contexts passed. Reduced mailbox polling, removed database presence writes, guarded recovery, removed unused player summaries and added account cold-start checks.
+- Reproduced a 17/18 download stall. Added a bounded map retry and preserved Retry after a second failure. Tested both failure paths, simultaneous touch, chat, the hosted browser message flow and loading a custom hero into a fresh profile.
+- Chrome installed, launched and removed a disposable PWA. Offline bots passed after 97 cached entries. Dedicated display mode remains unconfirmed.
+- Fixed the Firefox spatial listener exception. WebKit, Firefox and Chrome passed the new production browser test. The latest hosted iPhone simulation passed after a long first download. The read-only follow-up database check verified all eight RLS policies.
+- Created Google Cloud project naadan-militia-3d-staging without billing. The External testing audience has one owner tester. Configured the web origin and exact Supabase callback. Transferred credentials directly into Supabase, verified the provider is enabled, and enabled the team-google-email staging build.
+- Verified Google sign-in on 6c21ce4. A recent Google identity linked to the same email account. Chrome returned to the existing lobby and restored XP after reload. The first team-google-email build failed until the build validator accepted the mode.
+- On 964747b fixed misleading expired-link text after OAuth denial. Local query and fragment tests, recovery, two-browser social and match tests and production build passed. Staging deploy 2891f1ae-e8bd-4c85-9a97-be757f54437e succeeded. Verified the cancellation message on a fresh visit and after applying the update prompt, with the signed-in lobby restored.
+- Resume with team inbox verification, cross-device sign-in, target network and physical-device checks. See [current results](STAGING-VERIFICATION.md) and [release gates](DEPLOYMENT.md). No public promotion approved.
 
 ## Earlier milestones
 

@@ -1,4 +1,4 @@
-# Naadan Militia 3D · V1.6.1 · Guest staging
+# Naadan Militia 3D · V1.6.1 · Staging with guest and tester accounts
 
 [Play staging](https://naadan-militia-3d.pages.dev/) · [Verified results and outstanding tests](STAGING-VERIFICATION.md) · [Release gates](DEPLOYMENT.md)
 

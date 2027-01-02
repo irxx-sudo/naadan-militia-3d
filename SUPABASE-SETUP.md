@@ -1,6 +1,8 @@
 # Supabase Free staging
 
-Inspect projects first. Use an isolated Naadan-Militia-3D project in Singapore near Render, or Mumbai if appropriate. Check the organization is Free with capacity and no paid add-ons. Keep all public media on Pages. Never point QA at a live player database.
+The existing staging database is live in Singapore. Migrations 001 through 003 are already applied. Leave these tables intact. Render uses a restricted runtime role with TLS certificate verification. See [live results](STAGING-VERIFICATION.md).
+
+For a separate installation, inspect projects first. Use an isolated Naadan-Militia-3D project in Singapore near Render, or Mumbai if appropriate. Check the organization is Free with capacity and no paid add-ons. Keep all public media on Pages. Never point QA at a live player database.
 
 ## Migration order
 

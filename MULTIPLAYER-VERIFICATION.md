@@ -2,7 +2,11 @@
 
 [Play staging](https://naadan-militia-3d.pages.dev/) as a guest. Create a room and share the code with a second browser. [Check Render](https://naadan-militia-3d-v161-staging.onrender.com/health) if connection is slow.
 
-## Live evidence
+## Latest hosted account test
+
+[Staging verification](STAGING-VERIFICATION.md) records three authenticated clients completing a private squad round, reconnecting and checking the resulting leaderboard and player history. Isolated follow-up latency was 147–203 ms with a 160 ms median. Latency was much worse during large downloads. The following results are from an earlier guest run.
+
+## Earlier live evidence
 
 - Singapore Render Free, single Node process. Direct Colyseus WSS clients exercised one private lobby, remote movement, ammo and thrust, invalid input, team chat cooldown, reconnect and host transfer, public matchmaking, 4v4 with eight clients and ninth-seat refusal. Health after cleanup showed zero rooms and players. This measured a single room, with automated clients.
 - In an isolated room setup took 1,296 ms. Eight application ping round trips were 221, 423, 398, 357, 349, 520, 391 and 462 ms. Median was 394.5 ms. This route performed poorly for a shooter. Recheck from Kerala on Wi-Fi and cellular before release. The Node client reported undefined socket errors around teardown. Normal disconnection versus transport failure remains unresolved.

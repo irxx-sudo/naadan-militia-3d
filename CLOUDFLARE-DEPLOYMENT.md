@@ -12,7 +12,7 @@ Use [Pages Git integration](https://developers.cloudflare.com/pages/get-started/
 | VITE_SERVER_URL | wss://naadan-militia-3d-v161-staging.onrender.com |
 | VITE_API_URL | Omit. Derived as HTTPS on the same host. |
 
-Install dev dependencies. Keep NODE_ENV unset during dependency installation. For deterministic installs use `npm ci --include=dev && npm run build:client` if disabling the platform install. Initially omit both auth variables. Once verified, set VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY together using the project's public HTTPS origin and sb_publishable_ key. Rebuild for every change. Never set a service key, database URL or OAuth secret here.
+Install dev dependencies. Keep NODE_ENV unset during dependency installation. For deterministic installs use `npm ci --include=dev && npm run build:client` if disabling the platform install. The current staging site uses both public auth variables and VITE_AUTH_MODE=team-google-email. Google is enabled in Supabase. Email is limited to project team members. For a new guest-only installation omit both auth variables. Once verified, set VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY together using the project's public HTTPS origin and sb_publishable_ key. Rebuild for every change. Never set a service key, database URL or OAuth secret here.
 
 Copy the resulting HTTPS origin without a slash into Render ORIGINS. Register exact root and recovery URLs in Supabase. Do not allow wildcard preview domains. Invitation links originate on the active site. Check them from a second browser.
 

@@ -1,6 +1,13 @@
 # Authentication verification
 
-**Live status** — Supabase, Google, email and password recovery are unverified. No real confirmation or reset email has been verified. Guest play remains independent. The local two-browser test substituted identity and HTTP responses and exercised the real social handlers, local PostgreSQL and Colyseus. It cannot establish provider availability.
+**Hosted status** — Email/password is enabled with confirmation required. [Generated signup and recovery links](https://supabase.com/docs/reference/javascript/auth-admin-generatelink) were verified through the public SDK using a temporary address. Unconfirmed login failed. Confirmation, login, token refresh, logout and password change passed. Reused links and the old password failed. This bypassed mail delivery. A local browser fixture separately exercised the recovery callback. The Google provider is enabled. A Google login returned the owner to their existing staging account in Chrome. See [the verification record](GOOGLE-OAUTH-SETUP.md).
+
+## Finish the inbox test
+
+1. Use a project team member's inbox that has no game account yet. Open [staging](https://naadan-militia-3d.pages.dev/) in a normal browser tab. Choose Create account, use that address and a unique password, then submit.
+2. Open the verification link in that same browser profile. Create a player, copy the player ID under Account, then sign out and sign in again. Confirm the ID is unchanged.
+3. Sign out. Choose Sign in with Email, enter the address and select Forgot password. Open the latest mail in the same browser. Set a new password, sign out, and check that only the new password works.
+4. If mail is missing, check spam and Auth logs. Avoid rapid resends. For public registration, configure an approved free SMTP sender in Supabase using a domain you already control. Keep external testers on guest play until delivery is verified. Never share passwords, links, or tokens in chat.
 
 ## Email
 
