@@ -208,16 +208,9 @@ export function sound(key: string, p?: V, bus: Bus = 'combat', level = 0.65, loo
     if (p) prev.pan?.setPosition(p[0], p[1], p[2])
     return
   }
-  if (
-    p &&
-    !loop &&
-    Math.hypot(
-      p[0] - ctx.listener.positionX.value,
-      p[1] - ctx.listener.positionY.value,
-      p[2] - ctx.listener.positionZ.value,
-    ) > (bus === 'steps' ? 28 : 72)
-  )
-    return
+  // Firefox exposes setPosition without the positionX/Y/Z AudioParams.
+  // Use the same coordinates we sent to the listener in spatial().
+  if (p && !loop && dist(p, listener) > (bus === 'steps' ? 28 : 72)) return
   if (active.size >= (bus === 'steps' ? 18 : 26) && bus !== 'voice') return
   if (bus === 'voice') {
     const oldTalk = active.get('talk')
