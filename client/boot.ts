@@ -37,7 +37,7 @@ function splash() {
   <section class="gate-card">
     <div class="gate-badge">V1.6.1 — PUBLIC BETA</div>
     <h1>Welcome Back, Soldier</h1>
-    <p class="gate-sub">${import.meta.env.VITE_AUTH_MODE === 'team-email' ? 'Email delivery is limited to team testers. Everyone can play as a guest.' : 'Battle at Naadan Junction'}</p>
+    <p class="gate-sub">${import.meta.env.VITE_AUTH_MODE?.startsWith('team-') ? 'Email delivery is limited to team testers. Everyone can play as a guest.' : 'Battle at Naadan Junction'}</p>
     <div id="accountLink" class="gate-auth-actions">
       ${
         hasSupabase

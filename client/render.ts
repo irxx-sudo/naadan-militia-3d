@@ -387,6 +387,35 @@ function weather(t: number, game: boolean) {
 const items: T.Group[] = [],
   rings: T.Mesh[] = []
 const gear = (w: number) => models[manifest.equipment[w]].scene.clone()
+// A mobile connection can stall partway through the largest asset. Restart only
+// that request, once, after 35 seconds without progress. Slow transfers can continue.
+function mapBytes(url: string, retry = true): Promise<ArrayBuffer> {
+  return new Promise((resolve, reject) => {
+    const request = new XMLHttpRequest()
+    request.open('GET', url)
+    request.responseType = 'arraybuffer'
+    let timer = window.setTimeout(() => request.abort(), 35000)
+    request.onprogress = (event) => {
+      clearTimeout(timer)
+      timer = window.setTimeout(() => request.abort(), 35000)
+      if ($('retry')) return
+      const amount = event.lengthComputable
+        ? Math.round(100 * event.loaded / event.total) + '%'
+        : (event.loaded / 1048576).toFixed(1) + ' MB'
+      $('status').textContent = 'Village map · ' + amount
+    }
+    request.onloadend = () => {
+      clearTimeout(timer)
+      if (request.status === 200 && request.response?.byteLength) resolve(request.response)
+      else if (retry && !$('retry') && navigator.onLine && (!request.status || request.status >= 500)) {
+        $('status').textContent = 'Retrying village map…'
+        resolve(mapBytes(url, false))
+      } else reject(Error('Village download interrupted'))
+    }
+    request.send()
+  })
+}
+
 export async function init() {
   graphics()
   await loadAtlas()
@@ -396,7 +425,10 @@ export async function init() {
     Object.entries(manifest.models).map(async ([key, url]) => {
       if (key === 'map_colliders')
         phys = await physics(new Uint8Array(await (await fetch(url)).arrayBuffer()))
+      else if (key === 'map')
+        models[key] = await loader.parseAsync(await mapBytes(url), T.LoaderUtils.extractUrlBase(url))
       else models[key] = await loader.loadAsync(url)
+      if ($('retry')) return // A parallel asset failed. Preserve the Retry button.
       $('loadbar').style.width = (++i / total) * 100 + '%'
       $('status').textContent = i + ' / ' + total + '    ' + key.replaceAll('_', ' ').toUpperCase()
     }),
