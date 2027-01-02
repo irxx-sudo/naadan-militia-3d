@@ -149,7 +149,8 @@ export async function restore(g: HTMLElement, start: Start) {
   restoring = true
   const params = new URLSearchParams(location.search)
   const code = params.get('code')
-  const failed = params.has('error') || /[#&]error=/.test(location.hash)
+  const fragment = new URLSearchParams(location.hash.slice(1))
+  const failed = params.has('error') || fragment.has('error')
   // Only accept a recovery session returned by a successful PKCE exchange.
   // An expired link must never reset an unrelated session on a shared device.
   let recovered: string | undefined
@@ -162,7 +163,12 @@ export async function restore(g: HTMLElement, start: Start) {
   if (code || failed || params.has('recover')) {
     history.replaceState(null, '', location.pathname)
     if (failed || exchange?.error || (!recovery && params.has('recover'))) {
-      if (g.isConnected) $('accountLink')?.append('Sign-in link invalid or expired. Request another in this browser.')
+      const denied = params.get('error') === 'access_denied' || fragment.get('error') === 'access_denied'
+      if (g.isConnected) $('accountLink')?.append(
+        denied && !params.has('recover')
+          ? 'Sign-in was cancelled or denied. Try again or play as a guest.'
+          : 'Sign-in link invalid or expired. Request another in this browser.',
+      )
       return
     }
   }

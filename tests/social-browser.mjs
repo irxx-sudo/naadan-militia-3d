@@ -96,6 +96,13 @@ let a, b
 try {
   a = await user('TeaMaster')
   b = await user('BusDriver')
+  for (const prefix of ['?', '#']) {
+    await a.goto('about:blank') // A provider redirect loads a new document, even with a hash.
+    await a.goto('http://127.0.0.1:2694/' + prefix + 'error=access_denied')
+    await a.getByText(/Sign-in was cancelled or denied/).waitFor()
+    assert.equal(a.url(), 'http://127.0.0.1:2694/')
+    await a.getByRole('button', { name: /play as guest/i }).waitFor()
+  }
   await a.goto('http://127.0.0.1:2694/?recover=1')
   await a.getByText(/Sign-in link invalid/).waitFor()
   assert.equal(await a.locator('[autocomplete=new-password]').count(), 0)
