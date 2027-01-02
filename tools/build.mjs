@@ -84,7 +84,7 @@ const connections = new Set(["'self'"])
 for (const [key, value] of Object.entries(env)) {
   if (!value) continue
   if (key === 'VITE_AUTH_MODE') {
-    if (!['team-email', 'email', 'google-email'].includes(value)) throw Error('Unsupported sign-in mode')
+    if (!['team-email', 'email', 'google-email', 'team-google-email'].includes(value)) throw Error('Unsupported sign-in mode')
     continue
   }
   if (!['VITE_SUPABASE_PUBLISHABLE_KEY','VITE_SUPABASE_URL','VITE_API_URL','VITE_SERVER_URL','VITE_FEEDBACK_URL'].includes(key))
